@@ -2,6 +2,10 @@
 
 TAKE is a private workspace for short video jobs and basic edits. It runs on Bun and keeps a SQLite job journal and MP4 results on a persistent volume. The plain browser client at `/` uses the same HTTP API as automated clients.
 
+## База знаний
+
+[Как мы делаем ролики в Take](docs/knowledge-base/README.md)
+
 ## Run
 
 Run `bun install && bun run start`, or build the included Dockerfile. Mount persistent storage at `/data`, or set `TAKE_DATA_DIR` to its path. Use one replica with this SQLite and file-based queue.
