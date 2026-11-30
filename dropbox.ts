@@ -51,22 +51,24 @@ export function createDropbox(env: typeof Bun.env) {
   const refreshToken = env.DROPBOX_REFRESH_TOKEN;
   const namespace = env.DROPBOX_NAMESPACE_ID;
   const appFolder = env.TAKE_DROPBOX_APP_FOLDER;
-  const root = appFolder || legacyRoot;
+  const workspace = env.TAKE_DROPBOX_WORKSPACE;
+  const root = appFolder ? appFolder + (workspace ? "/" + workspace : "") : legacyRoot;
   const validPath = (value: unknown): value is string => pathIn(root, value);
   const validHistoryPath = (value: unknown): value is string => validPath(value) || pathIn(legacyRoot, value);
   const results = env.TAKE_DROPBOX_RESULTS || root + "/Готовые результаты";
   const originals = env.TAKE_DROPBOX_ORIGINALS || root + "/Исходники";
-  const validRoot = appFolder ? /^\/Apps\/[^/]+$/.test(appFolder) && validSegment(appFolder.slice(6)) && !namespace :
-    !namespace || /^\d+$/.test(namespace);
+  const validRoot = appFolder
+    ? /^\/Apps\/[^/]+$/.test(appFolder) && validSegment(appFolder.slice(6)) && (!workspace || (validSegment(workspace) && !workspace.includes("/"))) && !namespace
+    : !workspace && (!namespace || /^\d+$/.test(namespace));
   const configured = Boolean(appKey && secret && refreshToken &&
     validRoot && validPath(results) && validPath(originals));
   let access: { token: string; until: number } | undefined;
   let refreshing: Promise<string> | undefined;
-  const apiPath = (path: string) => appFolder ? path.slice(root.length) : path;
+  const apiPath = (path: string) => appFolder ? path.slice(appFolder.length) : path;
 
   function displayPath(returned: string | undefined, expected: string) {
     if (!returned) return expected;
-    const expanded = appFolder && returned.toLowerCase() === apiPath(expected).toLowerCase() ? root + returned : returned;
+    const expanded = appFolder && returned.toLowerCase() === apiPath(expected).toLowerCase() ? appFolder + returned : returned;
     return validPath(expanded) && expanded.toLowerCase() === expected.toLowerCase() ? expanded : expected;
   }
 
@@ -110,6 +112,17 @@ export function createDropbox(env: typeof Bun.env) {
     return call(api, endpoint, JSON.stringify(args), "application/json");
   }
 
+  async function ensureFolder(path: string) {
+    const response = await metadata("create_folder_v2", { path: apiPath(path), autorename: false });
+    if (response.ok) {
+      await response.body?.cancel();
+      return;
+    }
+    if (response.status === 409 && (await response.text()).includes("path/conflict/folder")) return;
+    if (!response.bodyUsed) await response.body?.cancel();
+    throw new Error("dropbox_folder_" + response.status);
+  }
+
   async function download(path: string, maximum: number) {
     if (!validPath(path)) throw new Error("invalid_dropbox_path");
     const response = await call(content, "download", null, undefined, { path: apiPath(path) });
@@ -132,13 +145,8 @@ export function createDropbox(env: typeof Bun.env) {
     if (response.status === 409) {
       const conflict = await response.json().catch(() => null) as { error_summary?: string } | null;
       if (conflict?.error_summary?.startsWith("path/not_found")) {
-        const created = await metadata("create_folder_v2", { path: apiPath(folder), autorename: false });
-        const exists = created.ok || (created.status === 409 && (await created.text()).includes("path/conflict/folder"));
-        if (!exists) {
-          await created.body?.cancel().catch(() => {});
-          throw new Error("dropbox_folder_" + created.status);
-        }
-        if (created.ok) await created.body?.cancel();
+        if (workspace) await ensureFolder(root);
+        await ensureFolder(folder);
         response = await send();
       }
       if (response.status === 409) {

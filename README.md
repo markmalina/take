@@ -67,6 +67,8 @@ In the [Dropbox App Console](https://www.dropbox.com/developers/apps), choose Sc
 
 Set `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET` and `DROPBOX_REFRESH_TOKEN` on the TAKE service in Railway. Set `TAKE_DROPBOX_APP_FOLDER` to the actual folder Dropbox shows in the account, for example `/Apps/TAKE`. TAKE displays full paths and passes app-relative paths to Dropbox. The default subfolders are `Готовые результаты` and `Исходники`. Overrides via `TAKE_DROPBOX_RESULTS` and `TAKE_DROPBOX_ORIGINALS` must be under the same root. Leave `DROPBOX_NAMESPACE_ID` unset for an app-folder connection.
 
+To give a single operator a workspace inside the app folder, set `TAKE_DROPBOX_WORKSPACE` to a single path component such as `Mark`. With an app folder `/Apps/Take`, new source paths and deliveries are restricted to `/Apps/Take/Mark`. TAKE creates the workspace and its delivery folders as needed.
+
 The journal retains historical links under `/Alpha/TAKE`. Copy any older source you want the app to process into its new Dropbox folder. Installations explicitly using legacy Dropbox credentials can omit `TAKE_DROPBOX_APP_FOLDER` to continue using `/Alpha/TAKE`.
 
 Until Dropbox is configured, a direct upload can be processed and its MP4 downloaded from TAKE. Jobs remain visible with the delivery status `not_configured` and are queued for delivery after a correctly configured restart. Dropbox retries use a deterministic path and compare the content hash if the file already exists.
