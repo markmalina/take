@@ -35,6 +35,7 @@ jobs:
           }
           const pilot = await fetch(`${baseUrl}/v1/pilot`, { method: "POST" });
           if (pilot.status !== 401) throw new Error("Unauthenticated pilot request was accepted");
+          console.log("Take started with FFmpeg and no MixMedia credentials; pilot access is protected.");
           BUN
 
       - name: Show container logs after a failure
