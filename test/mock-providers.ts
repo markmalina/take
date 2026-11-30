@@ -63,4 +63,3 @@ globalThis.fetch = Object.assign(async (input: Parameters<typeof fetch>[0], init
   }
   throw new Error("Test requested an unmocked host: " + url.hostname);
 }, { preconnect: realFetch.preconnect });
-

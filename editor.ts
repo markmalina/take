@@ -113,4 +113,3 @@ export async function renderEdit(
   if (!await file.exists() || file.size < 128 || file.size > 100_000_000) throw new Error("edit_output_limit");
   return resultMetadata(binary, directory, "result.mp4");
 }
-

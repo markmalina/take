@@ -394,4 +394,3 @@ export function createHistory(db: Database, directory: string, binary: string, l
     importPilot, saveVideoInput, addVideo, phase, videoQuote, charge, videoFinished, markPromptSent, describeOutput,
     resume, route };
 }
-
