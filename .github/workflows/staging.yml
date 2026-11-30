@@ -19,7 +19,8 @@ jobs:
 
       - name: Check startup with external services disabled
         run: |
-          docker run --detach --name take-staging --network none take:staging
+          docker run --detach --name take-staging --network none \
+            -e TAKE_ACCESS_TOKEN=staging-ci-test-token-not-a-secret take:staging
           docker exec -i take-staging bun run - <<'BUN'
           const baseUrl = "http://127.0.0.1:8080";
           let health;
@@ -30,12 +31,24 @@ jobs:
           }
           if (!health?.ok) throw new Error("The service did not become reachable");
           const status = await health.json();
-          if (status.ffmpegReady !== true || status.mixConfigured !== false || status.ready !== false) {
+          if (status.ffmpegReady !== true || status.mixConfigured !== false || status.ready !== false || status.videoJobs !== true) {
             throw new Error(`Unexpected staging health: ${JSON.stringify(status)}`);
           }
           const pilot = await fetch(`${baseUrl}/v1/pilot`, { method: "POST" });
           if (pilot.status !== 401) throw new Error("Unauthenticated pilot request was accepted");
-          console.log("Take started with FFmpeg and no MixMedia credentials; pilot access is protected.");
+          const video = await fetch(`${baseUrl}/v1/videos`, {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer staging-ci-test-token-not-a-secret",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ id: "staging-ci-video", dropboxUrl: "https://www.dropbox.com/mock",
+              speech: "Проверка", maxUsd: 0.1 }),
+          });
+          if (video.status !== 503 || (await video.json()).error !== "not_ready") {
+            throw new Error("The video API must block generation without provider credentials");
+          }
+          console.log("Take started with FFmpeg, protected pilot access, and video requests disabled without a provider key.");
           BUN
 
       - name: Show container logs after a failure
