@@ -1,0 +1,14 @@
+{
+  "name": "take-animatic-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}
