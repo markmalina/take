@@ -4,4 +4,8 @@ For a new talking-jar video, use the deployed `/v1/videos` API with the existing
 
 Poll the job by ID and download its MP4 when complete. Reuse the same ID and payload if the request is retried. If the API reports `submission_unknown`, check MixMedia for the existing submission before creating another job.
 
-Per-video parameters belong in the API request. Railway variables and deploys are for service changes. The README has the request and result formats.
+A request to make, retry, or download a video is an application request. Do not change Railway variables or function source, and do not stage, apply, or redeploy to fulfill it. A Railway release is a separate task and requires its own instruction.
+
+Before the first paid submission in a Work session, verify the existing credential with an authenticated `GET /v1/videos/{fresh-id}` on the deployed service. A `404` response with `video_not_found` verifies access without creating a job. If the credential is unavailable, the service rejects access, or the deployed API cannot fulfill the brief, report the concrete blocker and stop the submission. Do not fall back to a Railway change or ask for deployment confirmation.
+
+The README has the request and result formats.
