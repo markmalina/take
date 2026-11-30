@@ -1,0 +1,24 @@
+name: Take production checks
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build the Take image
+        run: docker build --tag take:ci .
+
+      - name: Run the application tests without external access
+        run: |
+          docker run --rm --network none \
+            --mount "type=bind,src=$PWD/test,dst=/app/test,readonly" \
+            take:ci bun test
