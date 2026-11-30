@@ -1,0 +1,42 @@
+name: Take staging
+
+on:
+  push:
+    branches: [staging]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build the application image
+        run: docker build --tag take:staging .
+
+      - name: Check startup with external services disabled
+        run: |
+          docker run --detach --name take-staging --network none take:staging
+          docker exec -i take-staging bun run - <<'BUN'
+          const baseUrl = "http://127.0.0.1:8080";
+          let health;
+          for (let attempt = 0; attempt < 20; attempt++) {
+            health = await fetch(`${baseUrl}/healthz`).catch(() => undefined);
+            if (health) break;
+            await Bun.sleep(250);
+          }
+          if (!health?.ok) throw new Error("The service did not become reachable");
+          const status = await health.json();
+          if (status.ffmpegReady !== true || status.mixConfigured !== false || status.ready !== false) {
+            throw new Error(`Unexpected staging health: ${JSON.stringify(status)}`);
+          }
+          const pilot = await fetch(`${baseUrl}/v1/pilot`, { method: "POST" });
+          if (pilot.status !== 401) throw new Error("Unauthenticated pilot request was accepted");
+          BUN
+
+      - name: Show container logs after a failure
+        if: failure()
+        run: docker logs take-staging
