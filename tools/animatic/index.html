@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Take · Аниматик банки</title>
+<style>
+  :root{color-scheme:dark;font-family:system-ui,sans-serif;color:#f4ead7;background:#161d20}
+  *{box-sizing:border-box}body{margin:0}main{min-height:100vh;min-height:100dvh;display:grid;justify-items:center;align-content:center;gap:12px;padding:16px}
+  .shot{position:relative;overflow:hidden;width:min(100%,480px);aspect-ratio:9/16;max-height:calc(100dvh - 88px);border:1px solid #40514e;border-radius:12px;background:#596e66}
+  canvas{width:100%;height:100%;display:block}.label,.caption{position:absolute;right:7%;left:7%;pointer-events:none}
+  .label{top:5%;font-size:clamp(10px,2.5vw,15px);letter-spacing:.18em;font-weight:650;color:#fff7e9;text-transform:uppercase}
+  .caption{bottom:9%;text-align:center;font-size:clamp(16px,5vw,26px);font-weight:720;text-shadow:0 1px 6px #17231a;min-height:2.7em;display:grid;place-items:center}
+  .caption span:not(:empty){padding:.25em .45em;background:#212f29eb;border-radius:.3em}
+  .controls{display:flex;width:min(100%,480px);gap:9px;align-items:center}.controls input{flex:1;min-width:0}.controls output{min-width:5ch;font-variant-numeric:tabular-nums}
+  button{font:inherit;background:#314a41;color:inherit;border:1px solid #82918a;border-radius:8px;padding:6px 12px;cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid #e6ca94;outline-offset:2px}
+  .export main{padding:0;display:block}.export .shot{width:100vw;height:100vh;max-height:none;border:0;border-radius:0;aspect-ratio:auto}.export .controls{display:none}
+  .export .label{font-size:14px}.export .caption{font-size:26px}
+</style>
+</head>
+<body>
+<main>
+  <section class="shot" aria-label="Черновая 3D-анимация банки гранолы">
+    <canvas id="scene" aria-label="Банка гранолы на подставке"></canvas>
+    <div class="label">Аниматик · Take</div>
+    <div class="caption"><span id="caption"></span></div>
+  </section>
+  <div class="controls">
+    <button id="play" type="button">Пауза</button>
+    <input id="timeline" type="range" min="0" max="5" step=".01" value="0" aria-label="Время аниматика">
+    <output id="time" for="timeline">0,00 с</output>
+  </div>
+</main>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module" src="./scene.mjs"></script>
+</body>
+</html>
