@@ -69,6 +69,8 @@ Set `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET` and `DROPBOX_REFRESH_TOKEN` on the T
 
 To give a single operator a workspace inside the app folder, set `TAKE_DROPBOX_WORKSPACE` to a single path component such as `Mark`. With an app folder `/Apps/Take`, new source paths and deliveries are restricted to `/Apps/Take/Mark`. TAKE creates the workspace and its delivery folders as needed.
 
+If Dropbox localizes `Apps`, set `TAKE_DROPBOX_DISPLAY_FOLDER` to the visible folder, for example `/Приложения/Take`. Keep the original `TAKE_DROPBOX_APP_FOLDER` so an existing authorization stays valid. The journal and cabinet use the visible path and the application also accepts its original path.
+
 For authorization without handling the authorization code or tokens manually, set `DROPBOX_APP_KEY`, `TAKE_DROPBOX_APP_FOLDER`, `TAKE_DROPBOX_WORKSPACE` and `TAKE_DROPBOX_OAUTH_ORIGIN` (the public HTTPS origin). Register `/v1/integrations/dropbox/callback` on that origin as an exact Dropbox redirect URI. The authenticated `POST /v1/integrations/dropbox/connect` gives a one-time PKCE authorization URL. TAKE saves the offline grant on its private data volume and creates the workspace after consent.
 
 The journal retains historical links under `/Alpha/TAKE`. Copy any older source you want the app to process into its new Dropbox folder. Installations explicitly using legacy Dropbox credentials can omit `TAKE_DROPBOX_APP_FOLDER` to continue using `/Alpha/TAKE`.

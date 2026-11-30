@@ -96,9 +96,9 @@ export function createHistory(db: Database, directory: string, binary: string, l
     charges: entry.parts ? JSON.parse(entry.parts) : null,
     createdAt: entry.created_at, finishedAt: entry.finished_at, phase: entry.phase,
     status: entry.live_status ?? entry.status, error: entry.live_error ?? entry.error,
-    sourcePath: entry.source_path, audioPath: entry.audio_path,
+    sourcePath: dropbox.journalPath(entry.source_path), audioPath: dropbox.journalPath(entry.audio_path),
     rating: entry.rating, comment: entry.feedback,
-    delivery: entry.delivery, resultPath: entry.result_path, deliveryError: entry.delivery_error, originalError: entry.original_error,
+    delivery: entry.delivery, resultPath: dropbox.journalPath(entry.result_path), deliveryError: entry.delivery_error, originalError: entry.original_error,
     resultUrl: (entry.live_status ?? entry.status) === "complete" ? "/v1/jobs/" + entry.id + "/result" : null,
   });
 
