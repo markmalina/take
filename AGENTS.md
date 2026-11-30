@@ -9,3 +9,7 @@ A request to make, retry, or download a video is an application request. Do not 
 Before the first paid submission in a Work session, verify the existing credential with an authenticated `GET /v1/videos/{fresh-id}` on the deployed service. A `404` response with `video_not_found` verifies access without creating a job. If the credential is unavailable, the service rejects access, or the deployed API cannot fulfill the brief, report the concrete blocker and stop the submission. Do not fall back to a Railway change or ask for deployment confirmation.
 
 The README has the request and result formats.
+
+## Code releases
+
+Release ordinary application code through GitHub `main`. After a push or merge, check the `Take production checks` run and the Railway deployment for the same commit SHA. Railway waits for the checks and deploys automatically. Changes to the Railway infrastructure are managed separately.

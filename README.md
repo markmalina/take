@@ -6,7 +6,9 @@ TAKE is a private workspace for short video jobs and basic edits. It runs on Bun
 
 Run `bun install && bun run start`, or build the included Dockerfile. Mount persistent storage at `/data`, or set `TAKE_DATA_DIR` to its path. Use one replica with this SQLite and file-based queue.
 
-For a Railway Function, run `bun run build:railway` and use the generated `dist/index.js` as the single source. The bundle includes a DejaVu Sans subset for Latin and Cyrillic titles. Set `TAKE_FFMPEG_FONT` to an existing TrueType font only when a different character repertoire is needed. A release retains the current service volume and API settings.
+Railway production deploys `main` with `Wait for CI`. The `Take production checks` workflow builds the Docker image and runs the tests with external access disabled. After the checks pass, Railway deploys the commit to the existing `take-runtime` service, retaining its `/data` volume and service variables.
+
+The image includes a DejaVu Sans subset for Latin and Cyrillic titles. Set `TAKE_FFMPEG_FONT` to an existing TrueType font only when a different character repertoire is needed.
 
 - `MIXMEDIA_API_KEY` — MixMedia API key, supplied by the server environment.
 - `TAKE_ACCESS_TOKEN` — a random access token of at least 32 characters.
