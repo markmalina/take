@@ -1,4 +1,5 @@
 import { copyFile, writeFile } from "node:fs/promises";
+import embeddedTitleFont from "./title-font.txt";
 
 export const maxEditVideo = 60_000_000;
 export const maxEditAudio = 15_000_000;
@@ -90,8 +91,12 @@ export async function renderEdit(
   const videoFilters = ["scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease", "scale=trunc(iw/2)*2:trunc(ih/2)*2"];
   if (settings.title) {
     await writeFile(directory + "/title.txt", settings.title, { mode: 0o600 });
-    const font = Bun.env.TAKE_FFMPEG_FONT || "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
-    await copyFile(font, directory + "/title.ttf").catch(() => { throw new Error("edit_font_missing"); });
+    const titleFont = directory + "/title.ttf";
+    if (Bun.env.TAKE_FFMPEG_FONT) {
+      await copyFile(Bun.env.TAKE_FFMPEG_FONT, titleFont).catch(() => { throw new Error("edit_font_missing"); });
+    } else {
+      await writeFile(titleFont, Bun.gunzipSync(Buffer.from(embeddedTitleFont, "base64")), { mode: 0o600 });
+    }
     // The user text is a file with expansion disabled, never an FFmpeg filter expression.
     videoFilters.push("drawtext=fontfile=title.ttf:textfile=title.txt:expansion=none:fontcolor=white:fontsize=h/18:box=1:boxcolor=black@0.68:boxborderw=9:x=(w-tw)/2:y=h-th-h/12");
   }
