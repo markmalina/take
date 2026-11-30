@@ -24,7 +24,7 @@ async function fixture() {
 }
 
 async function boot(files: Awaited<ReturnType<typeof fixture>>,
-  options: { dropbox?: boolean; failDelivery?: boolean; appFolder?: string; workspace?: string } = {}) {
+  options: { dropbox?: boolean; failDelivery?: boolean; appFolder?: string; workspace?: string; oauth?: boolean } = {}) {
   const reserve = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch() { return new Response(); } });
   const port = reserve.port;
   reserve.stop(true);
@@ -32,10 +32,11 @@ async function boot(files: Awaited<ReturnType<typeof fixture>>,
     Bun.env.TAKE_TEST_BUNDLE === "1" ? "dist/index.js" : "index.ts"], {
     stdout: "ignore", stderr: "pipe", env: { ...Bun.env,
       PORT: String(port), TAKE_ACCESS_TOKEN: token, TAKE_DATA_DIR: files.data, MIXMEDIA_API_KEY: "test-only",
-      DROPBOX_APP_KEY: options.dropbox ? "test-app" : "", DROPBOX_APP_SECRET: options.dropbox ? "test-secret" : "",
+      DROPBOX_APP_KEY: options.dropbox || options.oauth ? "test-app" : "", DROPBOX_APP_SECRET: options.dropbox ? "test-secret" : "",
       DROPBOX_REFRESH_TOKEN: options.dropbox ? "test-refresh" : "", DROPBOX_NAMESPACE_ID: "",
       TAKE_DROPBOX_APP_FOLDER: options.appFolder ?? "",
       TAKE_DROPBOX_WORKSPACE: options.workspace ?? "",
+      TAKE_DROPBOX_OAUTH_ORIGIN: options.oauth ? "https://take.example" : "",
       TAKE_TEST_VIDEO: files.video, TAKE_TEST_AUDIO: files.audio, TAKE_TEST_TRACE: files.trace,
       TAKE_TEST_FAIL_DELIVERY: options.failDelivery ? "1" : "0",
     },
@@ -205,6 +206,36 @@ test("keeps Dropbox API paths inside a single app folder", async () => {
       { kind: "create_folder", detail: target },
       { kind: "delivery", detail: target + "/" + id + ".mp4" },
     ]);
+  } finally {
+    await app.stop();
+    await rm(files.directory, { recursive: true, force: true });
+  }
+}, 20_000);
+
+test("connects a folder-scoped Dropbox account once and remembers the connection after restart", async () => {
+  const files = await fixture();
+  const options = { oauth: true, appFolder: "/Apps/Take", workspace: "Mark" };
+  let app = await boot(files, options);
+  try {
+    const start = "/v1/integrations/dropbox/connect";
+    expect((await app.call(start, { method: "POST" }, false)).status).toBe(401);
+    const begun = await (await app.call(start, { method: "POST" })).json();
+    const grant = new URL(begun.authorizationUrl);
+    expect(grant.origin).toBe("https://www.dropbox.com");
+    expect(grant.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(grant.searchParams.get("token_access_type")).toBe("offline");
+    const callback = new URL(grant.searchParams.get("redirect_uri")!).pathname;
+    expect((await app.call(callback + "?state=wrong&code=oauth-test-code", {}, false)).status).toBe(400);
+    const target = callback + "?state=" + grant.searchParams.get("state") + "&code=oauth-test-code";
+    const connected = await app.call(target, { redirect: "manual" }, false);
+    expect(connected.status).toBe(303);
+    expect(connected.headers.get("location")).toBe("/?dropbox=connected");
+    expect((await app.call(target, {}, false)).status).toBe(400);
+    expect((await app.call(start, { method: "POST" })).status).toBe(409);
+    expect(await files.calls()).toEqual([{ kind: "create_folder", detail: "/Mark" }]);
+    await app.stop();
+    app = await boot(files, options);
+    expect(await (await app.call("/v1/jobs")).json()).toMatchObject({ dropboxConfigured: true, dropboxRoot: "/Apps/Take/Mark" });
   } finally {
     await app.stop();
     await rm(files.directory, { recursive: true, force: true });

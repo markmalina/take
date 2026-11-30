@@ -33,6 +33,12 @@ globalThis.fetch = Object.assign(async (input: Parameters<typeof fetch>[0], init
     if (url.pathname === "/fixture.mp4") return new Response(Bun.file(Bun.env.TAKE_TEST_VIDEO!));
   }
   if (url.hostname === "api.dropboxapi.com" && url.pathname === "/oauth2/token") {
+    const body = init?.body as URLSearchParams;
+    if (body.get("grant_type") === "authorization_code") {
+      if (body.get("code") !== "oauth-test-code" || (body.get("code_verifier")?.length ?? 0) < 43 ||
+          body.has("client_secret")) return new Response(null, { status: 400 });
+      return Response.json({ access_token: "dropbox-fixture-access", expires_in: 3600, refresh_token: "test-only-refresh" });
+    }
     return Response.json({ access_token: "dropbox-fixture-access", expires_in: 3600 });
   }
   if (url.hostname === "content.dropboxapi.com") {

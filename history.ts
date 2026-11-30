@@ -34,7 +34,7 @@ type Entry = {
 };
 
 export function createHistory(db: Database, directory: string, binary: string, legacyOutput: string, env: typeof Bun.env) {
-  const dropbox = createDropbox(env);
+  const dropbox = createDropbox(env, directory);
   const configuredAlias = env.MIXMEDIA_KEY_ALIAS || "mixmedia-main";
   const keyAlias = /^[a-zA-Z0-9_-]{1,40}$/.test(configuredAlias) ? configuredAlias : "mixmedia-main";
   db.exec(`
