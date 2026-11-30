@@ -13,8 +13,9 @@ export function cabinet() {
 main{margin:0 auto;max-width:1120px;padding:26px 20px 48px}h1,h2,h3,p{margin:0}h1{font-size:34px;font-weight:800;letter-spacing:-.05em}
 h2{font-size:23px}h3{font-size:18px}.row,.formgrid,.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
 header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}.pane{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
-label{display:grid;gap:4px;min-width:115px;color:var(--muted);font-size:13px;font-weight:600}.wide{width:100%}.grow{flex:1}
+label{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:115px;color:var(--muted);font-size:13px;font-weight:600}.wide{width:100%}.grow{flex:1}
 input,select,textarea,button{font:inherit;font-size:15px;color:var(--ink);border:1px solid var(--line);border-radius:8px;background:#fff;padding:8px 10px;max-width:100%}
+input[type=file]{width:100%;min-width:0}
 textarea{min-height:70px;resize:vertical}button{cursor:pointer;font-weight:650}button.primary{background:var(--accent);color:white;border-color:var(--accent)}a{color:var(--accent)}
 section h2,form h2,.subhead{margin-bottom:12px}.summary,.hint{color:var(--muted);font-size:14px;margin:12px 0}#notice{padding:8px 0;color:var(--ink);white-space:pre-wrap}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:13px}.scroll{overflow-x:auto}
