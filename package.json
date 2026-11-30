@@ -1,0 +1,11 @@
+{
+  "name": "take-video-pilot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun run index.ts"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "1.1.0"
+  }
+}
