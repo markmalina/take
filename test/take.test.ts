@@ -24,7 +24,7 @@ async function fixture() {
 }
 
 async function boot(files: Awaited<ReturnType<typeof fixture>>,
-  options: { dropbox?: boolean; failDelivery?: boolean; appFolder?: string; workspace?: string; oauth?: boolean } = {}) {
+  options: { dropbox?: boolean; failDelivery?: boolean; appFolder?: string; displayFolder?: string; workspace?: string; oauth?: boolean } = {}) {
   const reserve = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch() { return new Response(); } });
   const port = reserve.port;
   reserve.stop(true);
@@ -35,6 +35,7 @@ async function boot(files: Awaited<ReturnType<typeof fixture>>,
       DROPBOX_APP_KEY: options.dropbox || options.oauth ? "test-app" : "", DROPBOX_APP_SECRET: options.dropbox ? "test-secret" : "",
       DROPBOX_REFRESH_TOKEN: options.dropbox ? "test-refresh" : "", DROPBOX_NAMESPACE_ID: "",
       TAKE_DROPBOX_APP_FOLDER: options.appFolder ?? "",
+      TAKE_DROPBOX_DISPLAY_FOLDER: options.displayFolder ?? "",
       TAKE_DROPBOX_WORKSPACE: options.workspace ?? "",
       TAKE_DROPBOX_OAUTH_ORIGIN: options.oauth ? "https://take.example" : "",
       TAKE_TEST_VIDEO: files.video, TAKE_TEST_AUDIO: files.audio, TAKE_TEST_TRACE: files.trace,
@@ -184,10 +185,11 @@ test("saves directly uploaded originals without resubmitting the render", async 
 test("keeps Dropbox API paths inside a single app folder", async () => {
   const files = await fixture();
   const appFolder = "/Apps/Take";
-  const app = await boot(files, { dropbox: true, appFolder, workspace: "Mark" });
+  const displayFolder = "/Приложения/Take";
+  const app = await boot(files, { dropbox: true, appFolder, displayFolder, workspace: "Mark" });
   try {
     const id = "fixture-app-folder";
-    const root = appFolder + "/Mark";
+    const root = displayFolder + "/Mark";
     const payload = { id, sourcePath: root + "/фильм.mp4", end: 1.2 };
     const list = await (await app.call("/v1/jobs")).json();
     expect(list).toMatchObject({ dropboxConfigured: true, dropboxRoot: root });

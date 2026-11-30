@@ -57,14 +57,21 @@ export function createDropbox(env: typeof Bun.env, dataDirectory: string) {
   const appFolder = env.TAKE_DROPBOX_APP_FOLDER;
   const workspace = env.TAKE_DROPBOX_WORKSPACE;
   const root = appFolder ? appFolder + (workspace ? "/" + workspace : "") : legacyRoot;
-  const validPath = (value: unknown): value is string => pathIn(root, value);
+  const publicAppFolder = env.TAKE_DROPBOX_DISPLAY_FOLDER || appFolder;
+  const publicRoot = publicAppFolder ? publicAppFolder + (workspace ? "/" + workspace : "") : legacyRoot;
+  const validPath = (value: unknown): value is string => pathIn(root, value) || pathIn(publicRoot, value);
+  const journalPath = (value: string | null) => value && pathIn(root, value) ? publicRoot + value.slice(root.length) : value;
   const validHistoryPath = (value: unknown): value is string => validPath(value) || pathIn(legacyRoot, value);
   const results = env.TAKE_DROPBOX_RESULTS || root + "/Готовые результаты";
   const originals = env.TAKE_DROPBOX_ORIGINALS || root + "/Исходники";
   const validRoot = appFolder
     ? /^\/Apps\/[^/]+$/.test(appFolder) && validSegment(appFolder.slice(6)) && (!workspace || (validSegment(workspace) && !workspace.includes("/"))) && !namespace
     : !workspace && (!namespace || /^\d+$/.test(namespace));
-  const validFolders = validRoot && validPath(results) && validPath(originals);
+  const validDisplay = !env.TAKE_DROPBOX_DISPLAY_FOLDER ||
+    Boolean(appFolder && /^\/[^/]+\/[^/]+$/.test(publicAppFolder!) &&
+      publicAppFolder!.split("/").slice(1).every(validSegment) &&
+      publicAppFolder!.split("/").at(-1) === appFolder.split("/").at(-1));
+  const validFolders = validRoot && validDisplay && validPath(results) && validPath(originals);
   const oauthOrigin = env.TAKE_DROPBOX_OAUTH_ORIGIN;
   const callback = oauthOrigin && /^https:\/\/[a-z0-9.-]+$/.test(oauthOrigin) ? oauthOrigin + dropboxCallbackPath : null;
   const canConnect = Boolean(callback && appKey && appFolder && workspace && validFolders && !secret);
@@ -80,7 +87,9 @@ export function createDropbox(env: typeof Bun.env, dataDirectory: string) {
   let refreshing: Promise<string> | undefined;
   let pending: { state: string; verifier: string; expires: number } | undefined;
   let connecting = false;
-  const apiPath = (path: string) => appFolder ? path.slice(appFolder.length) : path;
+  const apiPath = (path: string) => appFolder
+    ? path.slice((path.toLowerCase().startsWith(appFolder.toLowerCase() + "/") ? appFolder : publicAppFolder!).length)
+    : path;
 
   function displayPath(returned: string | undefined, expected: string) {
     if (!returned) return expected;
@@ -236,6 +245,6 @@ export function createDropbox(env: typeof Bun.env, dataDirectory: string) {
     }
   }
 
-  return { get configured() { return configured(); }, root, results, originals, validPath, validHistoryPath,
+  return { get configured() { return configured(); }, root: publicRoot, results, originals, validPath, validHistoryPath, journalPath,
     download, upload, startOAuth, finishOAuth };
 }
