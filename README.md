@@ -1,13 +1,16 @@
 # TAKE
 
-TAKE runs a single short video pilot. It reads a temporary Dropbox download URL, uploads the image to MixMedia, generates video and Russian speech, and assembles an MP4 with FFmpeg. A persistent volume stores the task IDs and result so that restarting the service can resume an accepted job.
+TAKE is a private workspace for short video jobs and basic edits. It runs on Bun and keeps a SQLite job journal and MP4 results on a persistent volume. The plain browser client at `/` uses the same HTTP API as automated clients.
 
 ## Run
 
-Run `bun install && bun run start`, or build the included Dockerfile. For a Railway Function, use `index.ts` as the function source. Mount persistent storage at `/data`, or set `TAKE_DATA_DIR` to the mount path.
+Run `bun install && bun run start`, or build the included Dockerfile. Mount persistent storage at `/data`, or set `TAKE_DATA_DIR` to its path. Use one replica with this SQLite and file-based queue.
+
+For a Railway Function, run `bun run build:railway` and use the generated `dist/index.js` as the single source. The bundle includes a DejaVu Sans subset for Latin and Cyrillic titles. Set `TAKE_FFMPEG_FONT` to an existing TrueType font only when a different character repertoire is needed. A release retains the current service volume and API settings.
 
 - `MIXMEDIA_API_KEY` — MixMedia API key, supplied by the server environment.
 - `TAKE_ACCESS_TOKEN` — a random access token of at least 32 characters.
+- `MIXMEDIA_KEY_ALIAS` — optional non-secret connection label shown in the journal. Defaults to `mixmedia-main`.
 - `TAKE_PILOT_ID` — a stable run ID. Keep it across restarts so the provider can deduplicate submissions.
 - `TAKE_VIDEO_MODEL` — optional `wan-2.2-i2v-fast` fallback. The default is Seedance 1.0 Pro Fast.
 
@@ -30,7 +33,40 @@ Use the existing `TAKE_ACCESS_TOKEN` as a bearer credential. A video is an appli
 | Method | Path | Result |
 | --- | --- | --- |
 | `POST` | `/v1/videos` | Start a video. Send JSON with `id`, `dropboxUrl`, `speech`, optional `prompt`, and an authorized `maxUsd` up to `0.10`. A multipart request can send a JPEG or PNG as `photo` in place of the Dropbox URL. |
+| `GET` | `/v1/video-quote` | Estimate the full video request, including the allowance used in the budget check. This reads the provider's price and creates no work. |
 | `GET` | `/v1/videos/{id}` | Read job status, provider quote and reported cost. |
 | `GET` | `/v1/videos/{id}/result` | Download the completed MP4. |
 
 Use a fresh ID of 8–64 letters, digits, underscores or hyphens for each new video. Use the same ID and payload when retrying a submission. If the provider's acceptance is unknown, inspect the provider's history before submitting a new job. The service quotes the fixed three-second 480p video before transferring the image and permits one generation at a time. The persistent `/data` volume stores completed videos and job IDs across restarts.
+
+Use `sourcePath` to read a photo from the connected Dropbox instead of passing a temporary URL or uploading an image. Include `brief` for the verbatim instruction and `parentId` for a new version. `promptMode: "replace"` uses your prompt in place of the jar's default visual directions and keeps the exact Russian speech request. The default `append` behavior preserves the existing API.
+
+## Journal and editing
+
+Enter the TAKE access token at `/`. It stays in page memory and signs requests with an Authorization header. All the routes below require this same bearer token.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| `GET` | `/v1/jobs` | Results and confirmed spend for the filters. Query options: `q`, `from`, `to` (ISO dates in Moscow time), `status`, `provider`, `model`, `rating`, `offset`. |
+| `GET` | `/v1/jobs/{id}` | Job details, model and connection alias, brief, sent prompt, costs, rating, assets and delivery state. |
+| `GET` | `/v1/jobs/{id}/result` | Authenticated MP4 download. |
+| `PUT` | `/v1/jobs/{id}/rating` | Save `rating` as `satisfied`, `partly`, `unsatisfied` or null, plus an optional `comment`. |
+| `PATCH` | `/v1/jobs/{id}/legacy` | Record verified `brief`, `prompt`, `sourcePath` or `resultPath` for a completed legacy job. |
+| `POST` | `/v1/jobs/{id}/delivery` | Retry delivery to Dropbox from the existing result. |
+| `POST` | `/v1/edits` | Queue a basic clip edit. |
+
+Send edit requests as JSON with `sourcePath`, or as multipart with an MP4/MOV file in `video`. Set an `id` and optionally `brief` and `parentId`. Accepts `start` and `end` in seconds, `audioMode` (`keep`, `replace` or `mix`), `audioGain` (0–1), `audioPath` or uploaded `audio` (WAV, MP3, M4A, AAC or FLAC), and `title` (up to 140 characters on at most two lines). Replace and mix need an audio source, and mix also needs an original audio track. The added track starts at the beginning of the edit. Limits are 60 MB input video, 15 MB added audio, three minutes, and 4K input. Files above the processing limits are reported in the job. Editing has no external model charge. Any Railway usage is separate.
+
+Existing SQLite video jobs appear in the journal. Missing historical dates and text stay unknown. For new photo-to-video jobs the total cost reported by MixMedia is recorded separately from the reserved budget, the quote and any separately reported phase charges. The journal never adds a phase charge again to a reported provider total. If the total is missing, confirmed phase charges still contribute to the sum.
+
+## Dropbox connection for Railway
+
+In the [Dropbox App Console](https://www.dropbox.com/developers/apps), use a scoped app whose authorizing user can access the existing `/Alpha/TAKE` tree. A Dropbox app with its own App Folder cannot access an existing outside folder. The TAKE application restricts input and output paths under `/Alpha/TAKE`. Enable `files.content.read`, `files.content.write` and `files.metadata.read` and authorize offline access to obtain a refresh token. [Dropbox OAuth guide](https://developers.dropbox.com/oauth-guide)
+
+Set `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`, and `DROPBOX_REFRESH_TOKEN` on the TAKE service in Railway. Keep the credentials in Railway. For a team-mounted folder, set `DROPBOX_NAMESPACE_ID` to the applicable numeric namespace if Dropbox reports the folder under that namespace. The default output and original locations are `/Alpha/TAKE/Готовые результаты` and `/Alpha/TAKE/Исходники`. Override them with `TAKE_DROPBOX_RESULTS` and `TAKE_DROPBOX_ORIGINALS` if needed.
+
+Until Dropbox is configured, a direct upload can be processed and its MP4 downloaded from TAKE. Jobs remain visible with the delivery status `not_configured` and are queued for delivery after a correctly configured restart. Dropbox retries use a deterministic path and compare the content hash if the file already exists.
+
+## Checks
+
+Run `bun test`. The integration tests generate their own MP4 and audio fixtures and mock both external providers. A test does not need a Dropbox account or paid credits.
