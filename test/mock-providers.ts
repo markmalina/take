@@ -4,6 +4,7 @@ import { appendFileSync } from "node:fs";
 const realFetch = globalThis.fetch;
 let failDelivery = Bun.env.TAKE_TEST_FAIL_DELIVERY === "1";
 const saved = new Map<string, { path_display: string; content_hash: string }>();
+const folders = new Set<string>([""]);
 const ok = (data: unknown) => Response.json({ code: 200, data });
 function track(kind: string, detail?: unknown) {
   appendFileSync(Bun.env.TAKE_TEST_TRACE!, JSON.stringify({ kind, detail }) + "\n");
@@ -47,6 +48,9 @@ globalThis.fetch = Object.assign(async (input: Parameters<typeof fetch>[0], init
     }
     if (url.pathname.endsWith("/files/upload")) {
       track("delivery", metadata.path);
+      if (Bun.env.TAKE_DROPBOX_WORKSPACE && !folders.has(metadata.path.slice(0, metadata.path.lastIndexOf("/")))) {
+        return Response.json({ error_summary: "path/not_found/..." }, { status: 409 });
+      }
       if (failDelivery && metadata.path.includes("Готовые результаты")) {
         failDelivery = false;
         return new Response(null, { status: 503 });
@@ -60,6 +64,16 @@ globalThis.fetch = Object.assign(async (input: Parameters<typeof fetch>[0], init
       saved.set(metadata.path, record);
       return Response.json(record);
     }
+  }
+  if (url.hostname === "api.dropboxapi.com" && url.pathname.endsWith("/files/create_folder_v2")) {
+    const { path } = JSON.parse(String(init?.body));
+    track("create_folder", path);
+    if (!folders.has(path.slice(0, path.lastIndexOf("/")))) {
+      return Response.json({ error_summary: "path/not_found/..." }, { status: 409 });
+    }
+    if (folders.has(path)) return Response.json({ error_summary: "path/conflict/folder/..." }, { status: 409 });
+    folders.add(path);
+    return Response.json({ metadata: { path_display: path } });
   }
   if (url.hostname === "api.dropboxapi.com" && url.pathname.endsWith("/files/get_metadata")) {
     return Response.json(saved.get(JSON.parse(String(init?.body)).path) ?? {}, { status: saved.size ? 200 : 404 });

@@ -24,7 +24,7 @@ async function fixture() {
 }
 
 async function boot(files: Awaited<ReturnType<typeof fixture>>,
-  options: { dropbox?: boolean; failDelivery?: boolean; appFolder?: string } = {}) {
+  options: { dropbox?: boolean; failDelivery?: boolean; appFolder?: string; workspace?: string } = {}) {
   const reserve = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch() { return new Response(); } });
   const port = reserve.port;
   reserve.stop(true);
@@ -35,6 +35,7 @@ async function boot(files: Awaited<ReturnType<typeof fixture>>,
       DROPBOX_APP_KEY: options.dropbox ? "test-app" : "", DROPBOX_APP_SECRET: options.dropbox ? "test-secret" : "",
       DROPBOX_REFRESH_TOKEN: options.dropbox ? "test-refresh" : "", DROPBOX_NAMESPACE_ID: "",
       TAKE_DROPBOX_APP_FOLDER: options.appFolder ?? "",
+      TAKE_DROPBOX_WORKSPACE: options.workspace ?? "",
       TAKE_TEST_VIDEO: files.video, TAKE_TEST_AUDIO: files.audio, TAKE_TEST_TRACE: files.trace,
       TAKE_TEST_FAIL_DELIVERY: options.failDelivery ? "1" : "0",
     },
@@ -181,23 +182,28 @@ test("saves directly uploaded originals without resubmitting the render", async 
 
 test("keeps Dropbox API paths inside a single app folder", async () => {
   const files = await fixture();
-  const appFolder = "/Apps/TAKE Media";
-  const app = await boot(files, { dropbox: true, appFolder });
+  const appFolder = "/Apps/Take";
+  const app = await boot(files, { dropbox: true, appFolder, workspace: "Mark" });
   try {
     const id = "fixture-app-folder";
-    const payload = { id, sourcePath: appFolder + "/фильм.mp4", end: 1.2 };
+    const root = appFolder + "/Mark";
+    const payload = { id, sourcePath: root + "/фильм.mp4", end: 1.2 };
     const list = await (await app.call("/v1/jobs")).json();
-    expect(list).toMatchObject({ dropboxConfigured: true, dropboxRoot: appFolder });
-    for (const other of [base + "/фильм.mp4", appFolder + " extra/фильм.mp4", appFolder + "/../фильм.mp4"]) {
+    expect(list).toMatchObject({ dropboxConfigured: true, dropboxRoot: root });
+    for (const other of [base + "/фильм.mp4", root + " extra/фильм.mp4", root + "/../фильм.mp4", appFolder + "/фильм.mp4"]) {
       expect((await app.call("/v1/edits", json("POST", { ...payload, sourcePath: other }))).status).toBe(400);
     }
     expect((await app.call("/v1/edits", json("POST", payload))).status).toBe(202);
     const saved = await poll(app, id, job => job.delivery === "delivered" || job.status === "error");
     expect(saved).toMatchObject({ status: "complete", sourcePath: payload.sourcePath,
-      resultPath: appFolder + "/Готовые результаты/" + id + ".mp4" });
+      resultPath: root + "/Готовые результаты/" + id + ".mp4" });
+    const target = "/Mark/Готовые результаты";
     expect(await files.calls()).toEqual([
-      { kind: "download", detail: "/фильм.mp4" },
-      { kind: "delivery", detail: "/Готовые результаты/" + id + ".mp4" },
+      { kind: "download", detail: "/Mark/фильм.mp4" },
+      { kind: "delivery", detail: target + "/" + id + ".mp4" },
+      { kind: "create_folder", detail: "/Mark" },
+      { kind: "create_folder", detail: target },
+      { kind: "delivery", detail: target + "/" + id + ".mp4" },
     ]);
   } finally {
     await app.stop();
