@@ -36,6 +36,9 @@ globalThis.fetch = Object.assign(async (input: Parameters<typeof fetch>[0], init
   }
   if (url.hostname === "content.dropboxapi.com") {
     if (headers.get("Authorization") !== "Bearer dropbox-fixture-access") return new Response(null, { status: 401 });
+    if (Bun.env.TAKE_DROPBOX_APP_FOLDER && headers.has("Dropbox-API-Path-Root")) {
+      throw new Error("App Folder calls must stay at the OAuth root");
+    }
     const metadata = JSON.parse(headers.get("Dropbox-API-Arg")!);
     if (url.pathname.endsWith("/files/download")) {
       track("download", metadata.path);

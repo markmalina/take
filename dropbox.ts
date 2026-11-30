@@ -3,12 +3,16 @@ import { createHash } from "node:crypto";
 const api = "https://api.dropboxapi.com/2";
 const content = "https://content.dropboxapi.com/2";
 const blockSize = 4 * 1024 * 1024;
-const basePath = "/Alpha/TAKE";
+const legacyRoot = "/Alpha/TAKE";
 
-export function validDropboxPath(value: unknown): value is string {
+function validSegment(part: string) {
+  return part !== "" && part !== "." && part !== ".." && !/[\x00-\x1f\\]/.test(part);
+}
+
+function pathIn(root: string, value: unknown): value is string {
   return typeof value === "string" && value.length <= 500 &&
-    value.toLowerCase().startsWith(basePath.toLowerCase() + "/") &&
-    value.split("/").slice(1).every(part => part && part !== "." && part !== ".." && !/[\x00-\x1f\\]/.test(part));
+    value.toLowerCase().startsWith(root.toLowerCase() + "/") &&
+    value.split("/").slice(1).every(validSegment);
 }
 
 function fileNameArg(value: object) {
@@ -46,12 +50,25 @@ export function createDropbox(env: typeof Bun.env) {
   const secret = env.DROPBOX_APP_SECRET;
   const refreshToken = env.DROPBOX_REFRESH_TOKEN;
   const namespace = env.DROPBOX_NAMESPACE_ID;
-  const results = env.TAKE_DROPBOX_RESULTS || basePath + "/Готовые результаты";
-  const originals = env.TAKE_DROPBOX_ORIGINALS || basePath + "/Исходники";
+  const appFolder = env.TAKE_DROPBOX_APP_FOLDER;
+  const root = appFolder || legacyRoot;
+  const validPath = (value: unknown): value is string => pathIn(root, value);
+  const validHistoryPath = (value: unknown): value is string => validPath(value) || pathIn(legacyRoot, value);
+  const results = env.TAKE_DROPBOX_RESULTS || root + "/Готовые результаты";
+  const originals = env.TAKE_DROPBOX_ORIGINALS || root + "/Исходники";
+  const validRoot = appFolder ? /^\/Apps\/[^/]+$/.test(appFolder) && validSegment(appFolder.slice(6)) && !namespace :
+    !namespace || /^\d+$/.test(namespace);
   const configured = Boolean(appKey && secret && refreshToken &&
-    (!namespace || /^\d+$/.test(namespace)) && validDropboxPath(results) && validDropboxPath(originals));
+    validRoot && validPath(results) && validPath(originals));
   let access: { token: string; until: number } | undefined;
   let refreshing: Promise<string> | undefined;
+  const apiPath = (path: string) => appFolder ? path.slice(root.length) : path;
+
+  function displayPath(returned: string | undefined, expected: string) {
+    if (!returned) return expected;
+    const expanded = appFolder && returned.toLowerCase() === apiPath(expected).toLowerCase() ? root + returned : returned;
+    return validPath(expanded) && expanded.toLowerCase() === expected.toLowerCase() ? expanded : expected;
+  }
 
   async function token() {
     if (!configured) throw new Error("dropbox_not_configured");
@@ -94,8 +111,8 @@ export function createDropbox(env: typeof Bun.env) {
   }
 
   async function download(path: string, maximum: number) {
-    if (!validDropboxPath(path)) throw new Error("invalid_dropbox_path");
-    const response = await call(content, "download", null, undefined, { path });
+    if (!validPath(path)) throw new Error("invalid_dropbox_path");
+    const response = await call(content, "download", null, undefined, { path: apiPath(path) });
     if (!response.ok) {
       await response.body?.cancel();
       throw new Error("dropbox_download_" + response.status);
@@ -106,15 +123,16 @@ export function createDropbox(env: typeof Bun.env) {
   async function upload(folder: string, name: string, file: Blob) {
     if (folder !== results && folder !== originals) throw new Error("invalid_dropbox_path");
     const path = folder + "/" + name;
-    if (!validDropboxPath(path)) throw new Error("invalid_dropbox_path");
+    if (!validPath(path)) throw new Error("invalid_dropbox_path");
+    const target = apiPath(path);
     const hash = await dropboxHash(file);
     const send = () => call(content, "upload", file, "application/octet-stream",
-      { path, mode: "add", autorename: false, strict_conflict: true, content_hash: hash });
+      { path: target, mode: "add", autorename: false, strict_conflict: true, content_hash: hash });
     let response = await send();
     if (response.status === 409) {
       const conflict = await response.json().catch(() => null) as { error_summary?: string } | null;
       if (conflict?.error_summary?.startsWith("path/not_found")) {
-        const created = await metadata("create_folder_v2", { path: folder, autorename: false });
+        const created = await metadata("create_folder_v2", { path: apiPath(folder), autorename: false });
         const exists = created.ok || (created.status === 409 && (await created.text()).includes("path/conflict/folder"));
         if (!exists) {
           await created.body?.cancel().catch(() => {});
@@ -125,14 +143,14 @@ export function createDropbox(env: typeof Bun.env) {
       }
       if (response.status === 409) {
         if (!response.bodyUsed) await response.body?.cancel();
-        const existing = await metadata("get_metadata", { path });
+        const existing = await metadata("get_metadata", { path: target });
         if (!existing.ok) {
           await existing.body?.cancel();
           throw new Error("dropbox_upload_conflict");
         }
         const saved = await existing.json() as { content_hash?: string; path_display?: string };
         if (saved.content_hash !== hash) throw new Error("dropbox_upload_conflict");
-        return saved.path_display || path;
+        return displayPath(saved.path_display, path);
       }
     }
     if (!response.ok) {
@@ -140,8 +158,8 @@ export function createDropbox(env: typeof Bun.env) {
       throw new Error("dropbox_upload_" + response.status);
     }
     const saved = await response.json() as { path_display?: string };
-    return saved.path_display || path;
+    return displayPath(saved.path_display, path);
   }
 
-  return { configured, results, originals, download, upload };
+  return { configured, root, results, originals, validPath, validHistoryPath, download, upload };
 }

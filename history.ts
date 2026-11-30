@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdir, rename, rm } from "node:fs/promises";
-import { createDropbox, validDropboxPath } from "./dropbox";
+import { createDropbox } from "./dropbox";
 import { mediaExtension, maxEditAudio, maxEditVideo, parseEditSettings, renderEdit, type EditSettings } from "./editor";
 
 export const safeJobId = /^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$/;
@@ -178,7 +178,7 @@ export function createHistory(db: Database, directory: string, binary: string, l
         (brief !== null && (typeof brief !== "string" || brief.length > 5000)) ||
         (parentId !== null && (typeof parentId !== "string" || !get(parentId))) ||
         Boolean(video) === Boolean(sourcePath) || !videoExt ||
-        (sourcePath !== null && !validDropboxPath(sourcePath)) || (audioPath !== null && !validDropboxPath(audioPath)) ||
+        (sourcePath !== null && !dropbox.validPath(sourcePath)) || (audioPath !== null && !dropbox.validPath(audioPath)) ||
         (settings.audioMode === "keep" ? Boolean(audio || audioPath) : Boolean(audio) === Boolean(audioPath) || !audioExt) ||
         (video && (!video.size || video.size > maxEditVideo)) || (audio && (!audio.size || audio.size > maxEditAudio))) {
       return fail("invalid_edit_request", 400);
@@ -335,7 +335,8 @@ export function createHistory(db: Database, directory: string, binary: string, l
     const rows = db.query<Entry, (string | number)[]>(joined + conditions +
       " ORDER BY h.created_at DESC NULLS LAST, h.id DESC LIMIT 50 OFFSET ?").all(...values, offset);
     return Response.json({ items: rows.map(publicEntry), total: summary.total, confirmedSpendUsd: dollars(summary.spent),
-      nextOffset: offset + rows.length < summary.total ? offset + rows.length : null, dropboxConfigured: dropbox.configured });
+      nextOffset: offset + rows.length < summary.total ? offset + rows.length : null,
+      dropboxConfigured: dropbox.configured, dropboxRoot: dropbox.root });
   }
 
   async function route(req: Request, url: URL) {
@@ -377,7 +378,7 @@ export function createHistory(db: Database, directory: string, binary: string, l
       const body = await req.json().catch(() => null) as { brief?: string; prompt?: string; resultPath?: string; sourcePath?: string } | null;
       if (!body || Object.keys(body).some(key => !["brief", "prompt", "resultPath", "sourcePath"].includes(key)) ||
           [body.brief, body.prompt].some(value => value !== undefined && (typeof value !== "string" || value.length > 5000)) ||
-          [body.resultPath, body.sourcePath].some(value => value !== undefined && !validDropboxPath(value))) {
+          [body.resultPath, body.sourcePath].some(value => value !== undefined && !dropbox.validHistoryPath(value))) {
         return fail("invalid_legacy_metadata", 400);
       }
       db.run(`UPDATE history SET brief = COALESCE(?, brief), prompt = COALESCE(?, prompt),

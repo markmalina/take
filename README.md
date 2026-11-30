@@ -63,9 +63,11 @@ Existing SQLite video jobs appear in the journal. Missing historical dates and t
 
 ## Dropbox connection for Railway
 
-In the [Dropbox App Console](https://www.dropbox.com/developers/apps), use a scoped app whose authorizing user can access the existing `/Alpha/TAKE` tree. A Dropbox app with its own App Folder cannot access an existing outside folder. The TAKE application restricts input and output paths under `/Alpha/TAKE`. Enable `files.content.read`, `files.content.write` and `files.metadata.read` and authorize offline access to obtain a refresh token. [Dropbox OAuth guide](https://developers.dropbox.com/oauth-guide)
+In the [Dropbox App Console](https://www.dropbox.com/developers/apps), choose Scoped access and App folder. Enable `files.content.read`, `files.content.write` and `files.metadata.read` and authorize offline access to obtain a refresh token. [Dropbox OAuth guide](https://developers.dropbox.com/oauth-guide)
 
-Set `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`, and `DROPBOX_REFRESH_TOKEN` on the TAKE service in Railway. Keep the credentials in Railway. For a team-mounted folder, set `DROPBOX_NAMESPACE_ID` to the applicable numeric namespace if Dropbox reports the folder under that namespace. The default output and original locations are `/Alpha/TAKE/Готовые результаты` and `/Alpha/TAKE/Исходники`. Override them with `TAKE_DROPBOX_RESULTS` and `TAKE_DROPBOX_ORIGINALS` if needed.
+Set `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET` and `DROPBOX_REFRESH_TOKEN` on the TAKE service in Railway. Set `TAKE_DROPBOX_APP_FOLDER` to the actual folder Dropbox shows in the account, for example `/Apps/TAKE`. TAKE displays full paths and passes app-relative paths to Dropbox. The default subfolders are `Готовые результаты` and `Исходники`. Overrides via `TAKE_DROPBOX_RESULTS` and `TAKE_DROPBOX_ORIGINALS` must be under the same root. Leave `DROPBOX_NAMESPACE_ID` unset for an app-folder connection.
+
+The journal retains historical links under `/Alpha/TAKE`. Copy any older source you want the app to process into its new Dropbox folder. Installations explicitly using legacy Dropbox credentials can omit `TAKE_DROPBOX_APP_FOLDER` to continue using `/Alpha/TAKE`.
 
 Until Dropbox is configured, a direct upload can be processed and its MP4 downloaded from TAKE. Jobs remain visible with the delivery status `not_configured` and are queued for delivery after a correctly configured restart. Dropbox retries use a deterministic path and compare the content hash if the file already exists.
 
