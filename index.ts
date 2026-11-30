@@ -1,6 +1,7 @@
 import ffmpeg from "@ffmpeg-installer/ffmpeg";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { Database } from "bun:sqlite";
 
 const env = Bun.env;
 const directory = env.TAKE_DATA_DIR || "/data";
@@ -52,7 +53,8 @@ async function externalFile(url: URL, maxBytes: number) {
   return bytes;
 }
 
-async function mix(path: string, body?: FormData | object, idempotencyKey?: string) {
+async function mix(path: string, body?: FormData | object, idempotencyKey?: string,
+  onPaymentRequired: ((changes: Partial<State>) => Promise<void>) | null = save) {
   const headers = new Headers({ Authorization: `Bearer ${key}` });
   if (body && !(body instanceof FormData)) headers.set("Content-Type", "application/json");
   if (idempotencyKey) headers.set("Idempotency-Key", idempotencyKey);
@@ -62,12 +64,12 @@ async function mix(path: string, body?: FormData | object, idempotencyKey?: stri
   const endpoint = path.split("?")[0].split("/").at(-1);
   const result = await res.json().catch(() => null) as { code?: number; msg?: string; data?: any } | null;
   if (!result) throw new Error(`mixmedia_${endpoint}_nonjson_${res.status}`);
-  if (endpoint === "createTask" && (res.status === 402 || result.code === 402)) {
+  if (onPaymentRequired && endpoint === "createTask" && (res.status === 402 || result.code === 402)) {
     const amount = (value: unknown) => /^\d+(?:\.\d+)?$/.test(String(value)) ? String(value) : undefined;
     const message = typeof result.msg === "string" ? result.msg
       .replace(/https?:\/\/\S+/g, "[URL]")
       .replace(/\b[A-Za-z0-9_=-]{24,}\b/g, "[redacted]").slice(0, 240) : undefined;
-    await save({ requiredUsd: amount(result.data?.required), providerBalance: amount(result.data?.balance), providerMessage: message });
+    await onPaymentRequired({ requiredUsd: amount(result.data?.required), providerBalance: amount(result.data?.balance), providerMessage: message });
   }
   if (!res.ok || result.code !== 200 || !result.data) {
     throw new Error(`mixmedia_${endpoint}_${res.status}_${Number(result.code) || 0}`);
@@ -98,6 +100,25 @@ async function resultOf(taskId: string, kind: string) {
   throw new Error(`${kind}_provider_timeout`);
 }
 
+function imageForm(photo: Uint8Array) {
+  const isPng = [...photo.subarray(0, 8)].join(",") === "137,80,78,71,13,10,26,10";
+  const isJpeg = photo[0] === 255 && photo[1] === 216 && photo[2] === 255;
+  if (!isPng && !isJpeg) throw new Error("expected_image");
+  const kind = isPng ? "png" : "jpeg";
+  const form = new FormData();
+  form.set("file", new Blob([Uint8Array.from(photo)], { type: `image/${kind}` }), `granola.${kind}`);
+  return form;
+}
+
+async function storeVideo(bytes: ArrayBuffer, outputPath: string) {
+  const temporary = `${outputPath}.pending.mp4`;
+  await Bun.write(temporary, bytes);
+  const check = Bun.spawnSync([ffmpeg.path, "-nostdin", "-v", "error", "-i", temporary,
+    "-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"]);
+  if (check.exitCode !== 0) throw new Error("video_or_native_audio_missing");
+  await rename(temporary, outputPath);
+}
+
 async function run(inputUrl: string) {
   const newSourceAfterRejection = Boolean(inputUrl && !state.videoTask && state.error === "mixmedia_createTask_402_402");
   await save({ status: "running", error: undefined,
@@ -108,14 +129,8 @@ async function run(inputUrl: string) {
       const host = new URL(inputUrl).hostname;
       const domain = host.endsWith(".dropboxusercontent.com") ? "dropboxusercontent.com" : "dropbox.com";
       const photo = new Uint8Array(await externalFile(trustedUrl(inputUrl, domain), 8_000_000));
-      const isPng = [...photo.subarray(0, 8)].join(",") === "137,80,78,71,13,10,26,10";
-      const isJpeg = photo[0] === 255 && photo[1] === 216 && photo[2] === 255;
-      if (!isPng && !isJpeg) throw new Error("expected_image");
       await save({ step: "mixmedia_upload" });
-      const form = new FormData();
-      const kind = isPng ? "png" : "jpeg";
-      form.set("file", new Blob([Uint8Array.from(photo)], { type: `image/${kind}` }), `granola.${kind}`);
-      const uploaded = await mix("/files/upload", form);
+      const uploaded = await mix("/files/upload", imageForm(photo));
       await save({ photoUrl: trustedUrl(uploaded.url, "mixmedia.tech").toString() });
     }
     await save({ step: "video_submit" });
@@ -214,9 +229,192 @@ function start(input: string) {
 }
 
 const ready = Boolean(key && !key.startsWith("${{") && ffmpegReady && plannedUsd <= maxUsd);
-Bun.serve({ port: Number(env.PORT || 8080), hostname: "0.0.0.0", async fetch(req: Request) {
+const jobVideoModel = "grok-imagine-1.5-lite";
+const videoReady = Boolean(key && !key.startsWith("${{") && ffmpegReady);
+const jobsDirectory = `${env.TAKE_DATA_DIR || "/data"}/video-jobs`;
+await mkdir(jobsDirectory, { recursive: true, mode: 0o700 });
+const jobs = new Database(`${jobsDirectory}/jobs.sqlite`, { create: true, strict: true });
+jobs.exec(`
+  PRAGMA journal_mode = WAL;
+  CREATE TABLE IF NOT EXISTS jobs (
+    id TEXT PRIMARY KEY,
+    request_hash TEXT NOT NULL,
+    status TEXT NOT NULL,
+    source TEXT,
+    photo BLOB,
+    speech TEXT,
+    prompt TEXT,
+    budget REAL NOT NULL,
+    quote REAL,
+    cost REAL,
+    task TEXT,
+    error TEXT
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS one_active_job ON jobs ((1))
+    WHERE status IN ('queued', 'submitting', 'running');
+`);
+
+type VideoJob = {
+  id: string; request_hash: string; status: string; source: string | null;
+  photo: Uint8Array | null;
+  speech: string | null; prompt: string | null; budget: number;
+  quote: number | null; cost: number | null; task: string | null; error: string | null;
+};
+const safeJobId = /^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$/;
+const maxImageBytes = 8_000_000;
+const byId = jobs.query<VideoJob, [string]>("SELECT * FROM jobs WHERE id = ?");
+const activeJob = jobs.query<VideoJob, []>("SELECT * FROM jobs WHERE status IN ('queued', 'submitting', 'running')");
+
+function videoStatus(job: VideoJob) {
+  return { id: job.id, status: job.status, model: jobVideoModel, duration,
+    maxUsd: job.budget, quotedUsd: job.quote, costUsd: job.cost, error: job.error };
+}
+
+function failVideo(id: string, status: "error" | "submission_unknown", error: string) {
+  jobs.run("UPDATE jobs SET status = ?, error = ?, source = NULL, photo = NULL, speech = NULL, prompt = NULL WHERE id = ?",
+    [status, error, id]);
+}
+
+function dropboxUrl(input: string) {
+  const url = new URL(input);
+  const host = url.hostname;
+  const domain = host === "dropboxusercontent.com" || host.endsWith(".dropboxusercontent.com")
+    ? "dropboxusercontent.com" : "dropbox.com";
+  return trustedUrl(input, domain);
+}
+
+async function downloadImage(input: string) {
+  let url = dropboxUrl(input);
+  const signal = AbortSignal.timeout(35_000);
+  for (let hop = 0; hop < 5; hop++) {
+    const res = await fetch(url, { redirect: "manual", signal });
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const next = res.headers.get("location");
+      await res.body?.cancel();
+      if (!next) break;
+      url = dropboxUrl(new URL(next, url).href);
+      continue;
+    }
+    if (!res.ok || !res.body || Number(res.headers.get("content-length")) > maxImageBytes) {
+      await res.body?.cancel();
+      break;
+    }
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for await (const chunk of res.body) {
+      size += chunk.length;
+      if (size > maxImageBytes) throw new Error("image_too_large");
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks, size);
+  }
+  throw new Error("dropbox_download_failed");
+}
+
+async function quoteVideo() {
+  const query = new URLSearchParams({ model: jobVideoModel, resolution: "480p", duration: String(duration) });
+  const response = await fetch(`https://api.mixmedia.tech/v1/pricing/calculate?${query}`, {
+    signal: AbortSignal.timeout(12_000), redirect: "error",
+  });
+  const result = await response.json().catch(() => null) as {
+    ok?: boolean; currency?: string; model?: string; output_seconds?: number; price_usd?: number;
+  } | null;
+  if (!response.ok || result?.ok !== true || result.currency !== "USD" || result.model !== jobVideoModel ||
+      result.output_seconds !== duration || typeof result.price_usd !== "number" ||
+      !Number.isFinite(result.price_usd) || result.price_usd <= 0) throw new Error("quote_unavailable");
+  return result.price_usd;
+}
+
+async function runVideoJob(job: VideoJob) {
+  try {
+    let task = job.task;
+    if (!task) {
+      const quote = await quoteVideo();
+      jobs.run("UPDATE jobs SET quote = ? WHERE id = ?", [quote, job.id]);
+      // Preserve the existing allowance for native audio in the spending check.
+      if (Math.ceil(quote * 1000) + 13 > Math.floor(job.budget * 1000)) throw new Error("over_budget");
+      const photo = job.photo ?? await downloadImage(job.source!);
+      const uploaded = await mix("/files/upload", imageForm(photo));
+      const photoUrl = trustedUrl(uploaded.url, "mixmedia.tech").href;
+      const prompt = [
+        "Keep the exact jar front-facing and still, with a locked camera and the entire label and logo visible.",
+        "Add a small cartoon mouth below the label. Only the mouth moves, synchronized to the spoken syllables.",
+        `The jar speaks this exact line in Russian: «${job.speech}». No captions, other voices, music or camera movement.`,
+        job.prompt,
+      ].filter(Boolean).join(" ");
+      jobs.run("UPDATE jobs SET status = 'submitting' WHERE id = ?", [job.id]);
+      let submitted;
+      try {
+        const providerKey = `take-video-${job.id}`;
+        submitted = await mix("/jobs/createTask", { model: jobVideoModel, input: {
+          image_urls: [photoUrl], prompt, resolution: "480p", aspect_ratio: "3:4", duration: String(duration),
+        } }, providerKey, null);
+      } catch (error) {
+        if (error instanceof Error && /^(mixmedia_createTask_402_402|mixmedia_createTask_400_400)$/.test(error.message)) {
+          failVideo(job.id, "error", error.message);
+        } else {
+          failVideo(job.id, "submission_unknown", "provider_acceptance_unknown");
+        }
+        return;
+      }
+      if (typeof submitted.taskId !== "string" || !submitted.taskId) {
+        failVideo(job.id, "submission_unknown", "provider_acceptance_unknown");
+        return;
+      }
+      task = submitted.taskId;
+      jobs.run("UPDATE jobs SET status = 'running', task = ?, source = NULL, photo = NULL, speech = NULL, prompt = NULL WHERE id = ?",
+        [task, job.id]);
+    }
+    const video = await resultOf(task, "video");
+    await storeVideo(await externalFile(video.url, 35_000_000), `${jobsDirectory}/${job.id}.mp4`);
+    jobs.run("UPDATE jobs SET status = 'complete', cost = ? WHERE id = ?", [video.cost ?? null, job.id]);
+  } catch (error) {
+    const response = error instanceof Error ? error.message : "";
+    failVideo(job.id, "error", /^[a-z0-9_]{1,80}$/.test(response) ? response : "video_job_failed");
+  }
+}
+
+async function requestVideo(req: Request) {
+  const multipart = req.headers.get("content-type")?.startsWith("multipart/form-data");
+  const form = multipart ? await req.formData().catch(() => null) : null;
+  const body = (form ? Object.fromEntries(form) : await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const { id, dropboxUrl: source, photo, speech, prompt = "", maxUsd: inputBudget } = body ?? {};
+  const budget = multipart && typeof inputBudget === "string" ? Number(inputBudget) : inputBudget;
+  const image = multipart && photo instanceof File ? photo : null;
+  const sourceUrl = typeof source === "string" ? source : null;
+  if (typeof id !== "string" || !safeJobId.test(id) || Boolean(sourceUrl) === Boolean(image) ||
+      (sourceUrl && sourceUrl.length > 4096) || (image && (image.size === 0 || image.size > maxImageBytes)) ||
+      typeof speech !== "string" || !speech.trim() || speech.length > 120 ||
+      typeof prompt !== "string" || prompt.length > 600 ||
+      typeof budget !== "number" || !Number.isFinite(budget) || budget <= 0 || budget > maxUsd) {
+    return Response.json({ error: "invalid_video_request" }, { status: 400 });
+  }
+  try {
+    if (sourceUrl) dropboxUrl(sourceUrl);
+  } catch {
+    return Response.json({ error: "invalid_dropbox_url" }, { status: 400 });
+  }
+  const bytes = image ? new Uint8Array(await image.arrayBuffer()) : null;
+  const hash = createHash("sha256")
+    .update(JSON.stringify([sourceUrl, speech.trim(), prompt.trim(), budget]))
+    .update(bytes ?? "").digest("hex");
+  const existing = byId.get(id);
+  if (existing) {
+    return existing.request_hash === hash ? Response.json(videoStatus(existing)) :
+      Response.json({ error: "video_id_conflict" }, { status: 409 });
+  }
+  if (!videoReady) return Response.json({ error: "not_ready" }, { status: 503 });
+  if (active || activeJob.get()) return Response.json({ error: "another_video_in_progress" }, { status: 409 });
+  jobs.run("INSERT INTO jobs (id, request_hash, status, source, photo, speech, prompt, budget) VALUES (?, ?, 'queued', ?, ?, ?, ?, ?)",
+    [id, hash, sourceUrl, bytes, speech.trim(), prompt.trim(), budget]);
+  const job = byId.get(id)!;
+  void runVideoJob(job);
+  return Response.json(videoStatus(job), { status: 202, headers: { Location: `/v1/videos/${id}` } });
+}
+
+Bun.serve({ port: Number(env.PORT || 8080), hostname: "0.0.0.0", maxRequestBodySize: maxImageBytes + 64 * 1024, async fetch(req: Request) {
   const path = new URL(req.url).pathname;
-  if (path === "/healthz") return Response.json({ ready, mixConfigured: Boolean(key), ffmpegReady });
+  if (path === "/healthz") return Response.json({ ready, mixConfigured: Boolean(key), ffmpegReady, videoJobs: true });
   if (path === "/delivery" && req.method === "GET") {
     return new Response(deliveryPage, { headers: { "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
@@ -243,6 +441,18 @@ Bun.serve({ port: Number(env.PORT || 8080), hostname: "0.0.0.0", async fetch(req
     return deliverable();
   }
   if (!authorized(req)) return new Response("Unauthorized", { status: 401 });
+  if (path === "/v1/videos" && req.method === "POST") return requestVideo(req);
+  const videoRoute = /^\/v1\/videos\/([^/]+)(\/result)?$/.exec(path);
+  if (videoRoute && safeJobId.test(videoRoute[1]) && req.method === "GET") {
+    const job = byId.get(videoRoute[1]);
+    if (!job) return Response.json({ error: "video_not_found" }, { status: 404 });
+    if (!videoRoute[2]) return Response.json(videoStatus(job));
+    if (job.status !== "complete") return Response.json(videoStatus(job), { status: 409 });
+    return new Response(Bun.file(`${jobsDirectory}/${job.id}.mp4`), { headers: {
+      "Content-Type": "video/mp4", "Content-Disposition": `attachment; filename="take-${job.id}.mp4"`,
+      "Cache-Control": "private, no-store",
+    } });
+  }
   if (path === "/v1/pilot" && req.method === "GET") return Response.json(status());
   if (path === "/v1/pilot" && req.method === "POST") {
     if (!ready) return Response.json({ error: "not_ready" }, { status: 503 });
@@ -250,6 +460,7 @@ Bun.serve({ port: Number(env.PORT || 8080), hostname: "0.0.0.0", async fetch(req
     if (!state.photoUrl && !state.videoTask && typeof body?.dropboxUrl !== "string") {
       return Response.json({ error: "dropbox_url_required" }, { status: 400 });
     }
+    if (activeJob.get()) return Response.json({ error: "another_video_in_progress" }, { status: 409 });
     start(body?.dropboxUrl || "");
     return Response.json(status(), { status: 202 });
   }
@@ -259,6 +470,10 @@ Bun.serve({ port: Number(env.PORT || 8080), hostname: "0.0.0.0", async fetch(req
   return new Response("Not found", { status: 404 });
 } });
 
-if (ready && state.status === "running" && (state.videoTask || state.photoUrl)) start("");
+jobs.run(`UPDATE jobs SET status = 'submission_unknown', error = 'provider_acceptance_unknown',
+  source = NULL, photo = NULL, speech = NULL, prompt = NULL WHERE status = 'submitting'`);
+const pendingVideo = activeJob.get();
+if (videoReady && pendingVideo) void runVideoJob(pendingVideo);
+else if (ready && state.status === "running" && (state.videoTask || state.photoUrl)) start("");
 if (state.status === "complete") console.info(JSON.stringify({ event: "take_pilot_restored", bytes: Bun.file(output).size,
   videoCost: state.videoCost, speechCost: state.speechCost }));
