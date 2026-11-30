@@ -3,7 +3,6 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Database } from "bun:sqlite";
 import { createHistory, safeJobId } from "./history";
-import { validDropboxPath } from "./dropbox";
 import { cabinet } from "./cabinet";
 import { maxEditAudio, maxEditVideo, resultMetadata } from "./editor";
 
@@ -362,7 +361,7 @@ async function runVideoJob(job: VideoJob) {
       history.videoQuote(job.id, quoteWithReserve(quote));
       // Preserve the existing allowance for native audio in the spending check.
       if (Math.ceil(quote * 1000) + 13 > Math.floor(job.budget * 1000)) throw new Error("over_budget");
-      const photo = job.photo ?? (validDropboxPath(job.source)
+      const photo = job.photo ?? (history.dropbox.validPath(job.source)
         ? await history.dropbox.download(job.source, maxImageBytes) : await downloadImage(job.source!));
       const form = imageForm(photo);
       history.phase(job.id, "uploading_photo");
@@ -430,7 +429,7 @@ async function requestVideo(req: Request) {
   const image = multipart && photo instanceof File ? photo : null;
   const sourceUrl = typeof source === "string" ? source : null;
   if (typeof id !== "string" || !safeJobId.test(id) || [sourceUrl, image, sourcePath].filter(Boolean).length !== 1 ||
-      (sourcePath !== null && !validDropboxPath(sourcePath)) ||
+      (sourcePath !== null && !history.dropbox.validPath(sourcePath)) ||
       (brief !== null && (typeof brief !== "string" || brief.length > 5000)) ||
       (parentId !== null && (typeof parentId !== "string" || !history.exists(parentId) || id === parentId)) ||
       (sourceUrl && sourceUrl.length > 4096) || (image && (image.size === 0 || image.size > maxImageBytes)) ||

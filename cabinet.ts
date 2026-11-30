@@ -36,7 +36,7 @@ video{display:block;max-width:100%;max-height:65vh;margin-top:10px;background:#1
     <label>Операция<select id="mode"><option value="edit">Монтаж видео</option><option value="video">Фото → видео</option></select></label>
     <form id="new" class="formgrid">
       <label class="wide">Моё задание<textarea name="brief" required maxlength="5000" placeholder="Что нужно сделать?"></textarea></label>
-      <label class="grow">Путь в Dropbox<input name="dropboxPath" placeholder="/Alpha/TAKE/…" maxlength="500"></label>
+      <label class="grow">Путь в Dropbox<input name="dropboxPath" placeholder="Путь к файлу" maxlength="500"></label>
       <label class="grow" id="source-label"><span>Или загрузить исходник</span><input id="source" type="file" accept=".mp4,.mov"></label>
       <label class="grow">ID предыдущей версии<input name="parentId" maxlength="64"></label>
       <div id="edit-fields" class="formgrid wide">
@@ -130,6 +130,9 @@ async function list(append = false) {
   if (append) params.set("offset", nextOffset);
   const data = await json("/v1/jobs?" + params);
   byId("dropbox-note").hidden = data.dropboxConfigured;
+  const placeholder = data.dropboxRoot ? data.dropboxRoot + "/…" : "Путь к файлу";
+  byId("new").elements.dropboxPath.placeholder = placeholder;
+  byId("new").elements.audioPath.placeholder = placeholder;
   byId("summary").textContent = "Заданий " + data.total + " · Подтверждённые списания " + prices(data.confirmedSpendUsd);
   const body = byId("rows");
   if (!append) body.replaceChildren();
