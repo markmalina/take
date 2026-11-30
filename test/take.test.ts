@@ -1,0 +1,179 @@
+import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import ffmpeg from "@ffmpeg-installer/ffmpeg";
+
+const token = "fixture-only-access-token-48bb4713a2";
+const base = "/Alpha/TAKE";
+const png = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+async function fixture() {
+  const directory = await mkdtemp(tmpdir() + "/take-test-");
+  const video = directory + "/source.mp4";
+  const audio = directory + "/audio.wav";
+  const trace = directory + "/requests.jsonl";
+  const result = Bun.spawnSync([ffmpeg.path, "-v", "error", "-f", "lavfi", "-i", "color=blue:s=160x120:r=15",
+    "-f", "lavfi", "-i", "sine=frequency=440", "-t", "1.4", "-c:v", "libx264", "-c:a", "aac", video]);
+  if (result.exitCode !== 0) throw new Error(result.stderr.toString());
+  const tone = Bun.spawnSync([ffmpeg.path, "-v", "error", "-f", "lavfi", "-i", "sine=frequency=700", "-t", "0.5", audio]);
+  if (tone.exitCode !== 0) throw new Error(tone.stderr.toString());
+  await writeFile(trace, "");
+  return { directory, video, audio, trace, data: directory + "/data",
+    calls: async () => (await Bun.file(trace).text()).trim().split("\n").filter(Boolean).map(line => JSON.parse(line)) };
+}
+
+async function boot(files: Awaited<ReturnType<typeof fixture>>, options: { dropbox?: boolean; failDelivery?: boolean } = {}) {
+  const reserve = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch() { return new Response(); } });
+  const port = reserve.port;
+  reserve.stop(true);
+  const process = Bun.spawn([Bun.argv[0], "run", "--preload", "./test/mock-providers.ts",
+    Bun.env.TAKE_TEST_BUNDLE === "1" ? "dist/index.js" : "index.ts"], {
+    stdout: "ignore", stderr: "pipe", env: { ...Bun.env,
+      PORT: String(port), TAKE_ACCESS_TOKEN: token, TAKE_DATA_DIR: files.data, MIXMEDIA_API_KEY: "test-only",
+      DROPBOX_APP_KEY: options.dropbox ? "test-app" : "", DROPBOX_APP_SECRET: options.dropbox ? "test-secret" : "",
+      DROPBOX_REFRESH_TOKEN: options.dropbox ? "test-refresh" : "", DROPBOX_NAMESPACE_ID: "",
+      TAKE_TEST_VIDEO: files.video, TAKE_TEST_AUDIO: files.audio, TAKE_TEST_TRACE: files.trace,
+      TAKE_TEST_FAIL_DELIVERY: options.failDelivery ? "1" : "0",
+    },
+  });
+  async function call(path: string, init: RequestInit = {}, withToken = true) {
+    const headers = new Headers(init.headers);
+    if (withToken) headers.set("Authorization", "Bearer " + token);
+    return fetch("http://127.0.0.1:" + port + path, { ...init, headers });
+  }
+  for (let i = 0; i < 80; i++) {
+    if (process.exitCode !== null) throw new Error(await new Response(process.stderr).text());
+    try { if ((await call("/healthz")).ok) break; } catch {}
+    if (i === 79) {
+      process.kill();
+      throw new Error("TAKE did not open its port");
+    }
+    await Bun.sleep(25);
+  }
+  return { process, call, stop: async () => { process.kill(); await process.exited; } };
+}
+
+const json = (method: string, payload: unknown) => ({
+  method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+});
+async function poll(server: Awaited<ReturnType<typeof boot>>, id: string, matches: (job: any) => boolean) {
+  let job: any;
+  for (let i = 0; i < 120; i++) {
+    job = await (await server.call("/v1/jobs/" + id)).json();
+    if (matches(job)) return job;
+    await Bun.sleep(50);
+  }
+  throw new Error(JSON.stringify(job));
+}
+
+test("migrates legacy jobs, persists rating and retains precise provider receipts", async () => {
+  const files = await fixture();
+  let app = await boot(files);
+  try {
+    const unauthenticated = await app.call("/v1/jobs", {}, false);
+    expect(unauthenticated.status).toBe(401);
+    const page = await app.call("/", {}, false);
+    expect(page.headers.get("cache-control")).toBe("private, no-store");
+    const html = await page.text();
+    expect(html).toContain("История обработок");
+    expect(html).not.toContain(token);
+    expect(() => new Function(/<script nonce="[^"]+">([\s\S]+?)<\/script>/.exec(html)![1])).not.toThrow();
+    await app.stop();
+    const database = new Database(files.data + "/video-jobs/jobs.sqlite");
+    database.run("INSERT INTO jobs (id, request_hash, status, budget, quote, cost) VALUES (?, 'old', 'complete', 0.10, 0.078, 0.091)",
+      ["fixture-legacy"]);
+    database.close();
+    app = await boot(files);
+    const legacy = await (await app.call("/v1/jobs/fixture-legacy")).json();
+    expect(legacy).toMatchObject({ brief: null, prompt: null, actualUsd: 0.091, createdAt: null });
+    await app.call("/v1/jobs/fixture-legacy/legacy", json("PATCH", { brief: "Старый ролик", resultPath: base + "/готовый.mp4" }));
+    await app.call("/v1/jobs/fixture-legacy/rating", json("PUT", { rating: "satisfied", comment: "Хорошо" }));
+    const build = (budget = "0.091", id = "fixture-new-video") => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({ id, maxUsd: budget, speech: "Привет!", brief: "  Живая банка  ",
+        parentId: "fixture-legacy", prompt: "Make the whole jar move.", promptMode: "replace" })) form.set(key, value);
+      form.set("photo", new File([png], "sample.png", { type: "image/png" }));
+      return { method: "POST", body: form };
+    };
+    expect((await app.call("/v1/videos", build("0.080", "fixture-over-budget"))).status).toBe(202);
+    expect(await poll(app, "fixture-over-budget", job => job.status === "error")).toMatchObject({ error: "over_budget", prompt: null });
+    expect((await files.calls()).map(item => item.kind)).toEqual(["quote"]);
+    expect(await (await app.call("/v1/video-quote")).json()).toMatchObject({ quoteUsd: 0.091, providerUsd: 0.078 });
+    expect((await app.call("/v1/videos", build())).status).toBe(202);
+    const video = await poll(app, "fixture-new-video", job => job.status === "complete");
+    expect(video).toMatchObject({ brief: "  Живая банка  ", parentId: "fixture-legacy", model: "grok-imagine-1.5-lite",
+      keyAlias: "mixmedia-main", budgetUsd: 0.091, quoteUsd: 0.091, actualUsd: 0.091,
+      charges: { photo_upload: { amountUsd: 0.013 }, provider_total: { amountUsd: 0.091 } }, delivery: "not_configured" });
+    const sent = (await files.calls()).find(item => item.kind === "submit");
+    expect(sent.detail.input.prompt).toBe(video.prompt);
+    expect(video.prompt).toContain("Make the whole jar move.");
+    expect((await app.call("/v1/videos", build())).status).toBe(200);
+    expect((await files.calls()).filter(item => item.kind === "submit")).toHaveLength(1);
+    expect((await app.call("/v1/videos/fixture-new-video")).status).toBe(200);
+    expect((await app.call("/v1/videos/fixture-new-video/result")).status).toBe(200);
+    const list = await (await app.call("/v1/jobs?q=" + encodeURIComponent("ЖИВАЯ") + "&provider=MixMedia&status=complete")).json();
+    expect(list.total).toBe(1);
+    expect(list.confirmedSpendUsd).toBe(0.091);
+    await app.stop();
+    app = await boot(files);
+    const reloaded = await (await app.call("/v1/jobs/fixture-legacy")).json();
+    expect(reloaded).toMatchObject({ rating: "satisfied", comment: "Хорошо", actualUsd: 0.091, delivery: "recorded" });
+  } finally {
+    await app.stop();
+    await rm(files.directory, { recursive: true, force: true });
+  }
+}, 20_000);
+
+test("edits Dropbox inputs, mixes replacement audio and retries delivery independently", async () => {
+  const files = await fixture();
+  const app = await boot(files, { dropbox: true, failDelivery: true });
+  try {
+    const payload = { id: "fixture-montage", brief: "Сделай подпись и подмешай мой голос.", sourcePath: base + "/фильм.mp4",
+      audioPath: base + "/голос.wav", start: 0.1, end: 1.2, audioMode: "mix", audioGain: 0.7, title: "Мой текст: '%{безопасно}'" };
+    expect((await app.call("/v1/edits", json("POST", { ...payload, sourcePath: "/Other/source.mp4" }))).status).toBe(400);
+    expect((await app.call("/v1/edits", json("POST", payload))).status).toBe(202);
+    const failed = await poll(app, payload.id, job => job.delivery === "error" || job.status === "error");
+    expect(failed).toMatchObject({ status: "complete", actualUsd: 0, delivery: "error", deliveryError: "dropbox_upload_503" });
+    const output = await app.call("/v1/jobs/" + payload.id + "/result");
+    expect(output.headers.get("Content-Type")).toBe("video/mp4");
+    const outputFile = files.directory + "/output.mp4";
+    await Bun.write(outputFile, output);
+    const probe = Bun.spawnSync([ffmpeg.path, "-hide_banner", "-i", outputFile]).stderr.toString();
+    expect(probe).toMatch(/Duration: 00:00:01\./);
+    expect(probe).toContain("Video: h264");
+    expect(probe).toContain("Audio: aac");
+    expect((await app.call("/v1/jobs/" + payload.id + "/delivery", { method: "POST" })).status).toBe(202);
+    const saved = await poll(app, payload.id, job => job.delivery === "delivered");
+    expect(saved.resultPath).toBe(base + "/Готовые результаты/fixture-montage.mp4");
+    expect((await app.call("/v1/edits", json("POST", payload))).status).toBe(200);
+    expect((await app.call("/v1/edits", json("POST", { ...payload, title: "changed" }))).status).toBe(409);
+    expect((await files.calls()).map(item => item.kind)).toEqual(["download", "download", "delivery", "delivery"]);
+  } finally {
+    await app.stop();
+    await rm(files.directory, { recursive: true, force: true });
+  }
+}, 20_000);
+
+test("saves directly uploaded originals without resubmitting the render", async () => {
+  const files = await fixture();
+  const app = await boot(files, { dropbox: true });
+  try {
+    const form = new FormData();
+    const id = "fixture-local-uploads";
+    form.set("id", id);
+    form.set("brief", "Замени дорожку");
+    form.set("audioMode", "replace");
+    form.set("video", new File([await Bun.file(files.video).arrayBuffer()], "demo.mp4"));
+    form.set("audio", new File([await Bun.file(files.audio).arrayBuffer()], "demo.wav"));
+    expect((await app.call("/v1/edits", { method: "POST", body: form })).status).toBe(202);
+    const done = await poll(app, id, job => job.delivery === "delivered" || job.status === "error");
+    expect(done).toMatchObject({ status: "complete", sourcePath: base + "/Исходники/" + id + "-source.mp4",
+      audioPath: base + "/Исходники/" + id + "-audio.wav", resultPath: base + "/Готовые результаты/" + id + ".mp4" });
+    expect((await files.calls()).every(item => item.kind === "delivery")).toBe(true);
+  } finally {
+    await app.stop();
+    await rm(files.directory, { recursive: true, force: true });
+  }
+}, 20_000);
+
