@@ -1,4 +1,6 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { rename, writeFile } from "node:fs/promises";
 
 const api = "https://api.dropboxapi.com/2";
 const content = "https://content.dropboxapi.com/2";
@@ -45,10 +47,12 @@ export async function boundedBytes(response: Response, maximum: number) {
   return Buffer.concat(chunks, length);
 }
 
-export function createDropbox(env: typeof Bun.env) {
+export const dropboxCallbackPath = "/v1/integrations/dropbox/callback";
+
+export function createDropbox(env: typeof Bun.env, dataDirectory: string) {
   const appKey = env.DROPBOX_APP_KEY;
   const secret = env.DROPBOX_APP_SECRET;
-  const refreshToken = env.DROPBOX_REFRESH_TOKEN;
+  let refreshToken = env.DROPBOX_REFRESH_TOKEN;
   const namespace = env.DROPBOX_NAMESPACE_ID;
   const appFolder = env.TAKE_DROPBOX_APP_FOLDER;
   const workspace = env.TAKE_DROPBOX_WORKSPACE;
@@ -60,10 +64,22 @@ export function createDropbox(env: typeof Bun.env) {
   const validRoot = appFolder
     ? /^\/Apps\/[^/]+$/.test(appFolder) && validSegment(appFolder.slice(6)) && (!workspace || (validSegment(workspace) && !workspace.includes("/"))) && !namespace
     : !workspace && (!namespace || /^\d+$/.test(namespace));
-  const configured = Boolean(appKey && secret && refreshToken &&
-    validRoot && validPath(results) && validPath(originals));
+  const validFolders = validRoot && validPath(results) && validPath(originals);
+  const oauthOrigin = env.TAKE_DROPBOX_OAUTH_ORIGIN;
+  const callback = oauthOrigin && /^https:\/\/[a-z0-9.-]+$/.test(oauthOrigin) ? oauthOrigin + dropboxCallbackPath : null;
+  const canConnect = Boolean(callback && appKey && appFolder && workspace && validFolders && !secret);
+  const credentialFile = dataDirectory + "/dropbox-connection.json";
+  if (canConnect && !refreshToken) {
+    try {
+      const saved = JSON.parse(readFileSync(credentialFile, "utf8"));
+      if (saved.appKey === appKey && saved.root === root && typeof saved.refreshToken === "string") refreshToken = saved.refreshToken;
+    } catch {}
+  }
+  const configured = () => Boolean(appKey && refreshToken && (secret || canConnect) && validFolders);
   let access: { token: string; until: number } | undefined;
   let refreshing: Promise<string> | undefined;
+  let pending: { state: string; verifier: string; expires: number } | undefined;
+  let connecting = false;
   const apiPath = (path: string) => appFolder ? path.slice(appFolder.length) : path;
 
   function displayPath(returned: string | undefined, expected: string) {
@@ -73,14 +89,15 @@ export function createDropbox(env: typeof Bun.env) {
   }
 
   async function token() {
-    if (!configured) throw new Error("dropbox_not_configured");
+    if (!configured()) throw new Error("dropbox_not_configured");
     if (access && access.until > Date.now() + 30_000) return access.token;
     if (refreshing) return refreshing;
     refreshing = (async () => {
       const response = await fetch("https://api.dropboxapi.com/oauth2/token", {
         method: "POST",
         body: new URLSearchParams({
-          grant_type: "refresh_token", refresh_token: refreshToken!, client_id: appKey!, client_secret: secret!,
+          grant_type: "refresh_token", refresh_token: refreshToken!, client_id: appKey!,
+          ...(secret ? { client_secret: secret } : {}),
         }),
         signal: AbortSignal.timeout(15_000), redirect: "error",
       });
@@ -169,5 +186,56 @@ export function createDropbox(env: typeof Bun.env) {
     return displayPath(saved.path_display, path);
   }
 
-  return { configured, root, results, originals, validPath, validHistoryPath, download, upload };
+  const privateHeaders = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
+
+  function startOAuth() {
+    if (!canConnect) return Response.json({ error: "dropbox_oauth_not_configured" }, { status: 503, headers: privateHeaders });
+    if (configured() || connecting) return Response.json({ error: "dropbox_connection_exists" }, { status: 409, headers: privateHeaders });
+    pending = { state: randomBytes(32).toString("base64url"), verifier: randomBytes(48).toString("base64url"),
+      expires: Date.now() + 15 * 60 * 1000 };
+    const url = new URL("https://www.dropbox.com/oauth2/authorize");
+    url.search = new URLSearchParams({ response_type: "code", client_id: appKey!, redirect_uri: callback!,
+      token_access_type: "offline", state: pending.state, code_challenge_method: "S256", force_reapprove: "true",
+      code_challenge: createHash("sha256").update(pending.verifier).digest("base64url") }).toString();
+    return Response.json({ authorizationUrl: url.href }, { headers: privateHeaders });
+  }
+
+  async function finishOAuth(url: URL, onConnected: () => void) {
+    const plain = (message: string, status: number) => new Response(message, { status, headers: {
+      ...privateHeaders, "Content-Type": "text/plain; charset=utf-8",
+    } });
+    if (!canConnect || !pending || pending.expires < Date.now() || pending.state !== url.searchParams.get("state")) {
+      return plain("Ссылка подключения Dropbox недействительна.", 400);
+    }
+    const { verifier } = pending;
+    pending = undefined;
+    const code = url.searchParams.get("code");
+    if (!code || code.length > 4096) return plain("Dropbox не выдал разрешение.", 400);
+    connecting = true;
+    try {
+      const res = await fetch("https://api.dropboxapi.com/oauth2/token", { method: "POST",
+        body: new URLSearchParams({ grant_type: "authorization_code", code, client_id: appKey!,
+          redirect_uri: callback!, code_verifier: verifier }), signal: AbortSignal.timeout(15_000), redirect: "error" });
+      const result = await res.json().catch(() => null) as {
+        refresh_token?: string; access_token?: string; expires_in?: number
+      } | null;
+      if (!res.ok || !result?.refresh_token || !result.access_token || !(Number(result.expires_in) > 0)) throw new Error("dropbox_oauth_failed");
+      refreshToken = result.refresh_token;
+      access = { token: result.access_token, until: Date.now() + Number(result.expires_in) * 1000 };
+      await ensureFolder(root);
+      await writeFile(credentialFile + ".tmp", JSON.stringify({ appKey, root, refreshToken }), { mode: 0o600 });
+      await rename(credentialFile + ".tmp", credentialFile);
+      onConnected();
+      return new Response(null, { status: 303, headers: { ...privateHeaders, Location: "/?dropbox=connected" } });
+    } catch {
+      refreshToken = undefined;
+      access = undefined;
+      return plain("Подключение Dropbox не завершилось. Запусти подключение TAKE ещё раз.", 502);
+    } finally {
+      connecting = false;
+    }
+  }
+
+  return { get configured() { return configured(); }, root, results, originals, validPath, validHistoryPath,
+    download, upload, startOAuth, finishOAuth };
 }

@@ -4,6 +4,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { Database } from "bun:sqlite";
 import { createHistory, safeJobId } from "./history";
 import { cabinet } from "./cabinet";
+import { dropboxCallbackPath } from "./dropbox";
 import { maxEditAudio, maxEditVideo, resultMetadata } from "./editor";
 
 const env = Bun.env;
@@ -492,6 +493,7 @@ Bun.serve({ port: Number(env.PORT || 8080), hostname: "0.0.0.0",
     maxRequestBodySize: maxEditVideo + maxEditAudio + 64 * 1024, async fetch(req: Request) {
   const url = new URL(req.url);
   const path = url.pathname;
+  if (path === dropboxCallbackPath && req.method === "GET") return history.dropbox.finishOAuth(url, history.resume);
   if (path === "/healthz") return Response.json({ ready, mixConfigured: Boolean(key), ffmpegReady, videoJobs: true });
   if (path === "/" && req.method === "GET") return cabinet();
   if (path === "/delivery" && req.method === "GET") {
@@ -520,6 +522,7 @@ Bun.serve({ port: Number(env.PORT || 8080), hostname: "0.0.0.0",
     return deliverable();
   }
   if (!authorized(req)) return new Response("Unauthorized", { status: 401 });
+  if (path === "/v1/integrations/dropbox/connect" && req.method === "POST") return history.dropbox.startOAuth();
   if (path === "/v1/video-quote" && req.method === "GET") {
     if (!videoReady) return Response.json({ error: "not_ready" }, { status: 503 });
     try {
