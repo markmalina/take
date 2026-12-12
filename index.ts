@@ -1,3 +1,4 @@
+import {connections} from "./connections";
 import {permits,terms} from "./spending";
 import {studio} from "./studio";
 import ffmpeg from "@ffmpeg-installer/ffmpeg";
@@ -276,6 +277,12 @@ const guard = permits(jobs,env.TAKE_OWNER_PUBLIC_KEY);
 const history = createHistory(jobs, jobsDirectory, ffmpeg.path, output, env);
 history.importPilot(state);
 const studioRoute = studio(jobs,history.dropbox);
+const privateSources=connections(jobs,env.TAKE_DROPBOX_OAUTH_ORIGIN || (env.RAILWAY_PUBLIC_DOMAIN?"https://"+env.RAILWAY_PUBLIC_DOMAIN:""),accessToken);
+const refreshSources=()=>privateSources.tick().catch(()=>console.warn("take_sources_locked"));
+if(accessToken.length>=32){
+  setInterval(refreshSources, 15*60000).unref();
+  void refreshSources();
+}
 
 function videoStatus(job: VideoJob) {
   return { id: job.id, status: job.status, model: jobVideoModel, duration,
@@ -503,14 +510,17 @@ async function requestVideo(req: Request) {
 }
 
 Bun.serve({ port: Number(env.PORT || 8080), hostname: "0.0.0.0",
-    maxRequestBodySize: maxEditVideo + maxEditAudio + 64 * 1024, async fetch(req: Request) {
+    maxRequestBodySize: maxEditVideo + maxEditAudio + 64 * 1024, async fetch(req: Request, server) {
   const url = new URL(req.url);
   const path = url.pathname;
+  if(path.startsWith("/v1/sources/") && authorized(req)) server.timeout(req,180);
+  const sourcesResponse=await privateSources.route(req,url,authorized(req));
+  if(sourcesResponse)return sourcesResponse;
   if (path === dropboxCallbackPath && req.method === "GET") return history.dropbox.finishOAuth(url, history.resume);
   if (path === "/healthz") return Response.json({ ready, mixConfigured: Boolean(key), ffmpegReady, videoJobs: true });
   if (path === "/studio" && req.method==="GET") return new Response(Bun.file("studio.html"), {headers:{
     "Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer",
-    "Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    "Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action https://github.com"
   }});
   if (path === "/" && req.method === "GET") return cabinet();
   if (path === "/delivery" && req.method === "GET") {

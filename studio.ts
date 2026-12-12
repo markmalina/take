@@ -68,6 +68,7 @@ export function studio(db: Database, box: ReturnType<typeof createDropbox>) {
       const row = latest.get(date);
       return answer({
         revision: row?.revision ?? 0,
+        digest: row?.digest ?? null,
         project: row ? JSON.parse(row.payload) : null,
         dropbox: box.configured,
       });

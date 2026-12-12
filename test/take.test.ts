@@ -301,6 +301,9 @@ test("studio stays private, limits metadata and refuses stale versions after res
   const date="2026-02-02",path="/v1/studio/day?date="+date;
   const post=(title:string,media?:any)=>json("PUT",{revision:0,project:{date,events:[{title}],stories:[],media}});
   try{
+    expect((await app.call("/v1/sources/status",{},false)).status).toBe(401);
+    expect((await app.call("/v1/sources/github/start",json("POST",{}),false)).status).toBe(401);
+    expect((await app.call("/v1/sources/status")).status).toBe(200);
     expect((await app.call(path,{},false)).status).toBe(401);
     expect((await app.call(path,post("x",{}))).status).toBe(400);
     expect((await app.call(path,post("first"))).status).toBe(200);

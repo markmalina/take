@@ -2,6 +2,8 @@
 
 [Private studio, offline collection and spending controls](docs/knowledge-base/studio.md) · Open `/studio`.
 
+[Private sources and Telegram reviews](docs/knowledge-base/private-sources.md) · Open `/studio#sources`.
+
 **Spending change:** New pilot submissions are disabled. The older request examples below describe payloads, not authorization. A new paid video requires an uploaded photo and a separate signed, single-scene permit. URL and path inputs cannot start a new paid job. Without an owner verification key no new spend is possible. Existing result downloads, journal, edits and read-only quotes remain available.
 
 TAKE is a private workspace for short video jobs and basic edits. It runs on Bun and keeps a SQLite job journal and MP4 results on a persistent volume. The plain browser client at `/` uses the same HTTP API as automated clients.
