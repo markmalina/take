@@ -1,3 +1,13 @@
+import { generateKeyPairSync,sign } from "node:crypto";
+import {terms,permits} from "../spending";
+const owner=generateKeyPairSync("ed25519");
+const publicKey=owner.publicKey.export({format:"pem",type:"spki"}).toString();
+function signed(id:string,hash:string,cap:number,quote=78000,expires=Date.now()+60000) {
+  const document=JSON.stringify({...terms(id,hash,"mixmedia-main",cap),expires,film:"film-01",grant:id,
+    scriptSha256:"a".repeat(64),animaticSha256:"b".repeat(64),storyboardSha256:"c".repeat(64),
+    releaseToProvider:true,scene:"1",quoteMicros:quote});
+  return JSON.stringify({document,signature:sign(null,Buffer.from(document),owner.privateKey).toString("base64")});
+}
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -31,7 +41,7 @@ async function boot(files: Awaited<ReturnType<typeof fixture>>,
   const process = Bun.spawn([Bun.argv[0], "run", "--preload", "./test/mock-providers.ts",
     Bun.env.TAKE_TEST_BUNDLE === "1" ? "dist/index.js" : "index.ts"], {
     stdout: "ignore", stderr: "pipe", env: { ...Bun.env,
-      PORT: String(port), TAKE_ACCESS_TOKEN: token, TAKE_DATA_DIR: files.data, MIXMEDIA_API_KEY: "test-only",
+      TAKE_OWNER_PUBLIC_KEY: publicKey, PORT: String(port), TAKE_ACCESS_TOKEN: token, TAKE_DATA_DIR: files.data, MIXMEDIA_API_KEY: "test-only",
       DROPBOX_APP_KEY: options.dropbox || options.oauth ? "test-app" : "", DROPBOX_APP_SECRET: options.dropbox ? "test-secret" : "",
       DROPBOX_REFRESH_TOKEN: options.dropbox ? "test-refresh" : "", DROPBOX_NAMESPACE_ID: "",
       TAKE_DROPBOX_APP_FOLDER: options.appFolder ?? "",
@@ -101,11 +111,29 @@ test("migrates legacy jobs, persists rating and retains precise provider receipt
       form.set("photo", new File([png], "sample.png", { type: "image/png" }));
       return { method: "POST", body: form };
     };
-    expect((await app.call("/v1/videos", build("0.080", "fixture-over-budget"))).status).toBe(202);
-    expect(await poll(app, "fixture-over-budget", job => job.status === "error")).toMatchObject({ error: "over_budget", prompt: null });
-    expect((await files.calls()).map(item => item.kind)).toEqual(["quote"]);
-    expect(await (await app.call("/v1/video-quote")).json()).toMatchObject({ quoteUsd: 0.091, providerUsd: 0.078 });
-    expect((await app.call("/v1/videos", build())).status).toBe(202);
+    const request = async (data:ReturnType<typeof build>)=>{
+      const response=await app.call("/v1/videos",data);
+      expect(response.status).toBe(403);
+      return (await response.json()).requestHash;
+    };
+    expect((await app.call("/v1/pilot",{method:"POST"})).status).toBe(403);
+    const over=await request(build("0.080","fixture-over-budget"));
+    const poor=build("0.080","fixture-over-budget");
+    poor.body.set("permit",signed("fixture-over-budget",over,80000));
+    await request(poor);
+    const hash=await request(build());
+    const approved=()=>{
+      const init=build();
+      init.body.set("permit",signed("fixture-new-video",hash,91000));
+      return init;
+    };
+    const altered=approved();
+    altered.body.set("speech","Другой текст");
+    await request(altered);
+    expect(await files.calls()).toHaveLength(0);
+    expect(await (await app.call("/v1/video-quote")).json()).toMatchObject({quoteUsd:0.091,providerUsd:0.078});
+    const race=await Promise.all([app.call("/v1/videos",approved()),app.call("/v1/videos",approved())]);
+    expect(race.filter(r=>r.status===202)).toHaveLength(1);
     const video = await poll(app, "fixture-new-video", job => job.status === "complete");
     expect(video).toMatchObject({ brief: "  Живая банка  ", parentId: "fixture-legacy", model: "grok-imagine-1.5-lite",
       keyAlias: "mixmedia-main", budgetUsd: 0.091, quoteUsd: 0.091, actualUsd: 0.091,
@@ -243,3 +271,43 @@ test("connects a folder-scoped Dropbox account once and remembers the connection
     await rm(files.directory, { recursive: true, force: true });
   }
 }, 20_000);
+
+test("CAS and grant consumption survive reopening and block replays",async()=>{
+  const files=await fixture();
+  try{
+    const path=files.directory+"/limit.sqlite";
+    const db=new Database(path);
+    const g=permits(db,publicKey);
+    const t=terms("scene-job","hash","mixmedia-main",91000);
+    expect(g.read(signed(t.job,"hash",91000,78000,1),t)).toBeNull();
+    expect(g.read(signed(t.job,"hash",91000),{...t,account:"wrong"})).toBeNull();
+    const p=g.read(signed(t.job,"hash",91000),t)!;
+    g.reserve(t.job,p);
+    expect(()=>g.advance(t.job,"reserved",0.079)).toThrow();
+    g.advance(t.job,"reserved",0.078);
+    db.close();
+    const again=new Database(path);
+    const r=permits(again,publicKey);
+    expect(()=>r.reserve("other",p)).toThrow();
+    expect(()=>r.advance(t.job,"reserved",0.078)).toThrow();
+    r.advance(t.job,"upload",0.078);
+    expect(()=>r.advance(t.job,"upload",0.078)).toThrow();
+    again.close();
+  }finally{await rm(files.directory,{recursive:true,force:true})}
+});
+test("studio stays private, limits metadata and refuses stale versions after restart",async()=>{
+  const files=await fixture();
+  let app=await boot(files);
+  const date="2026-02-02",path="/v1/studio/day?date="+date;
+  const post=(title:string,media?:any)=>json("PUT",{revision:0,project:{date,events:[{title}],stories:[],media}});
+  try{
+    expect((await app.call(path,{},false)).status).toBe(401);
+    expect((await app.call(path,post("x",{}))).status).toBe(400);
+    expect((await app.call(path,post("first"))).status).toBe(200);
+    expect((await app.call(path,post("first"))).status).toBe(200);
+    await app.stop(); app=await boot(files);
+    expect((await app.call(path,post("other"))).status).toBe(409);
+    expect((await (await app.call(path)).json()).project.events[0].title).toBe("first");
+    expect(await files.calls()).toHaveLength(0);
+  }finally{await app.stop();await rm(files.directory,{recursive:true,force:true})}
+});

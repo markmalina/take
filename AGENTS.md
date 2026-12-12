@@ -13,3 +13,7 @@ The README has the request and result formats.
 ## Code releases
 
 Release ordinary application code through GitHub `main`. After a push or merge, check the `Take production checks` run and the Railway deployment for the same commit SHA. Railway waits for the checks and deploys automatically. Changes to the Railway infrastructure are managed separately.
+
+## Studio release
+
+The spending rules in docs/knowledge-base/studio.md supersede the older submission examples above. Never substitute a bearer or maxUsd for an owner-signed permit. No automatic retries of uncertain submissions. Keep private imports outside this public repository.

@@ -24,7 +24,7 @@ video{display:block;max-width:100%;max-height:65vh;margin-top:10px;background:#1
 [hidden]{display:none!important}button:disabled{opacity:.55}small{color:var(--muted)}
 </style>
 <main>
-<header><h1>TAKE</h1><button id="logout" hidden>Выйти</button></header>
+<header><h1>TAKE</h1><a style="color:inherit" href="/studio">Студия ↗</a><button id="logout" hidden>Выйти</button></header>
 <form id="login" class="pane">
   <h2>Вход</h2>
   <div class="row"><label class="grow">Ключ TAKE<input name="token" type="password" required autocomplete="off"></label><button class="primary">Войти</button></div>
@@ -33,7 +33,7 @@ video{display:block;max-width:100%;max-height:65vh;margin-top:10px;background:#1
 <div id="cabinet" hidden>
   <section class="pane">
     <h2>Новое задание</h2>
-    <label>Операция<select id="mode"><option value="edit">Монтаж видео</option><option value="video">Фото → видео</option></select></label>
+    <label>Операция<select id="mode"><option value="edit">Монтаж видео</option><option value="video" disabled>Фото → видео · требуется подпись</option></select></label>
     <form id="new" class="formgrid">
       <label class="wide">Моё задание<textarea name="brief" required maxlength="5000" placeholder="Что нужно сделать?"></textarea></label>
       <label class="grow">Путь в Dropbox<input name="dropboxPath" placeholder="Путь к файлу" maxlength="500"></label>

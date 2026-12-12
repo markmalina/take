@@ -1,0 +1,1358 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TAKE · Редакция</title>
+<style>
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #ebeee9;
+  background: #101315;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+  --lime: #d8fd79;
+  --dim: #a4aeae;
+  --line: #33393a;
+}
+body,
+button,
+input,
+textarea,
+select {
+  font-family: system-ui, sans-serif;
+}
+main {
+  max-width: 1230px;
+  margin: auto;
+  padding: 0 4vw 85px;
+}
+header,
+.row,
+nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+header {
+  padding: 24px 0 16px;
+  justify-content: space-between;
+}
+b.brand {
+  font-size: 26px;
+  letter-spacing: -1.6px;
+  font-weight: 950;
+}
+b.brand:before {
+  content: "◩";
+  color: var(--lime);
+  margin-right: 9px;
+}
+nav {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  gap: 20px;
+  scrollbar-width: thin;
+}
+nav button {
+  padding: 13px 0;
+  background: none;
+  color: var(--dim);
+  border-radius: 0;
+  white-space: nowrap;
+}
+nav button.on {
+  color: var(--lime);
+  box-shadow: inset 0 -2px var(--lime);
+}
+button,
+.btn,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: #262c2f;
+  border: 1px solid transparent;
+  padding: 10px 15px;
+  min-height: 44px;
+  border-radius: 12px;
+  max-width: 100%;
+}
+button,
+.btn,
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+button:hover,
+.btn:hover {
+  border-color: var(--lime);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.primary {
+  color: #151c13;
+  background: var(--lime);
+}
+input,
+textarea,
+select {
+  background: #121618;
+  border-color: var(--line);
+  min-width: 0;
+}
+textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 80px;
+}
+input[type="checkbox"] {
+  min-height: 0;
+}
+article,
+details,
+.panel {
+  background: #1b2022;
+  border: 1px solid #2c3336;
+  padding: 20px;
+  border-radius: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+details {
+  margin: 12px 0;
+}
+summary {
+  color: var(--lime);
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0 0 12px;
+}
+h1 {
+  font-size: clamp(29px, 4vw, 47px);
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+  margin: 28px 0 20px;
+}
+h2 {
+  font-size: 22px;
+  line-height: 1.18;
+  letter-spacing: -0.03em;
+}
+h3 {
+  margin-top: 16px;
+  font-size: 17px;
+}
+p,
+small,
+label {
+  color: var(--dim);
+}
+small,
+.tag {
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+label {
+  display: block;
+  margin: 10px 0 5px;
+}
+label input,
+label select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  color: #fff;
+}
+.tag {
+  color: var(--lime);
+  font-weight: 700;
+  text-transform: uppercase;
+  display: block;
+  margin-bottom: 10px;
+}
+.grid,
+.layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(278px, 100%), 1fr));
+  gap: 15px;
+}
+.layout {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+}
+.stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.hero {
+  background: #22302f;
+  padding: clamp(18px, 3vw, 34px);
+  border: 1px solid #324443;
+}
+.hero h2 {
+  font-size: clamp(23px, 3vw, 36px);
+}
+.hero p {
+  color: #d2dfd8;
+}
+img,
+video,
+canvas {
+  display: block;
+  width: 100%;
+  border-radius: 15px;
+  background: #090c0c;
+  object-fit: contain;
+  max-height: 62vh;
+  margin-bottom: 12px;
+}
+.thumb {
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  object-position: center 31%;
+}
+.timeline {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0;
+}
+.timeline button {
+  flex: 1;
+  padding: 6px;
+  min-width: 0;
+  background: #40594d;
+  border-radius: 5px;
+  font-size: 13px;
+}
+.line {
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+.line p {
+  margin: 5px 0;
+}
+.line b {
+  font-size: 16px;
+}
+.line small {
+  display: block;
+}
+a {
+  color: var(--lime);
+  text-decoration: none;
+}
+a.btn {
+  display: inline-block;
+}
+output {
+  color: var(--lime);
+  display: block;
+  padding: 7px 0;
+  overflow-wrap: anywhere;
+}
+#notice:not(:empty) {
+  position: sticky;
+  top: 0;
+  background: #202927;
+  z-index: 3;
+  padding: 12px;
+  border-radius: 12px;
+}
+footer {
+  margin-top: 24px;
+}
+#tools input {
+  max-width: 235px;
+}
+#tools {
+  margin-top: 18px;
+}
+.metric {
+  font-size: 37px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+}
+.pair {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.pair > * {
+  min-width: 0;
+}
+.wide {
+  width: 100%;
+}
+section {
+  min-width: 0;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid #fc9;
+}
+@media (max-width: 740px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  header {
+    padding: 14px 0;
+  }
+  article,
+  details {
+    padding: 16px;
+  }
+  nav {
+    gap: 16px;
+  }
+  main {
+    padding-inline: 14px;
+  }
+  button,
+  .btn,
+  input,
+  textarea,
+  select {
+    font-size: 15px;
+    padding-inline: 11px;
+  }
+  header small {
+    display: none;
+  }
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .row > * {
+    max-width: 100%;
+  }
+  .tag {
+    font-size: 11px;
+  }
+}
+</style>
+<main><header><div class="row"><b class="brand">TAKE</b><small>ЛИЧНАЯ СТУДИЯ</small></div><div class="row"><button id="open">Импорт</button><button id="backup">Сохранить</button></div></header>
+<nav id="nav"></nav><output id="notice" role="status"></output><section id="view"></section>
+<details id="tools"><summary>Источники и синхронизация</summary>
+<p>Файлы открываются на устройстве. Для резервной копии на личном устройстве включите локальное сохранение. Выгружайте JSON для переноса.</p>
+<div class="row"><input type="date" id="day"><button id="import">Открыть файл</button><button id="local">Сохранить на устройстве</button><button id="resume">Восстановить</button><button id="erase">Очистить копию</button></div>
+<input hidden id="file" type="file" accept=".json,.md,.txt,.take">
+<div id="remote"><h3>Личный кабинет</h3><p>Ключ остаётся в памяти вкладки. На сервер сохраняются только метаданные. При повторном входе загрузите видео из исходного комплекта.</p>
+<div class="row"><input id="token" type="password" placeholder="Ключ Take" autocomplete="off"><button id="cloud">Загрузить день</button><button id="box">Из Dropbox</button><button id="push">Сохранить в Take</button><a href="/">Журнал заданий ↗</a></div></div>
+</details><footer><small>Московское время · Закрытая редакция · Внешняя генерация и отправка выключены</small></footer></main>
+<script type="application/json" id="project">{}</script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id),
+  E = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";"),
+  str = JSON.stringify;
+const today = () => new Date(Date.now() + 10800000).toISOString().slice(0, 10);
+let P = { date: today(), events: [], stories: [], media: {} },
+  tab = 0,
+  selected = 0,
+  rev = 0,
+  remember = false,
+  playing = null;
+const sections = [
+  "Сегодня",
+  "Идеи",
+  "Сценарии",
+  "Студия",
+  "Согласования",
+  "Медиатека",
+  "Финансы",
+  "Календарь",
+  "Аналитика",
+];
+const btn = (label, action, id = "", primary = false) =>
+  '<button data-do="' +
+  action +
+  '" data-id="' +
+  id +
+  '" class="' +
+  (primary ? "primary" : "") +
+  '">' +
+  E(label) +
+  "</button>";
+const tag = (t) => '<span class="tag">' + E(t) + "</span>",
+  line = (a, b, c = "") =>
+    '<div class="line"><b>' + E(a) + "</b><p>" + E(b) + "</p><small>" + E(c) + "</small></div>";
+const dur = (s) => s.scenes.reduce((n, x) => n + x.seconds, 0),
+  source = (s) => P.events.filter((e) => s.events.includes(e.id));
+const media = (s, key = "preview") => P.media?.[s.id + "-" + key];
+const note = (x) => {
+  $("notice").textContent = x;
+  clearTimeout(note.timer);
+  note.timer = setTimeout(() => ($("notice").textContent = ""), 6000);
+};
+const videos = new Map();
+function videoURL(uri) {
+  if (!uri) return "";
+  if (!videos.has(uri)) {
+    const raw = atob(uri.split(",")[1]),
+      bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    videos.set(uri, URL.createObjectURL(new Blob([bytes], { type: uri.slice(5, uri.indexOf(";")) })));
+  }
+  return videos.get(uri);
+}
+const isData = (x) =>
+  typeof x === "string" && /^data:(video\/(mp4|webm)|image\/(jpeg|png));base64,[A-Za-z0-9+/=]+$/.test(x);
+function check(p) {
+  if (
+    !p ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(p.date) ||
+    !Array.isArray(p.events) ||
+    !Array.isArray(p.stories) ||
+    p.events.length > 5000 ||
+    p.stories.length > 200
+  )
+    throw Error("Нужен комплект Take JSON");
+  for (const e of p.events)
+    if (!e || typeof e.title !== "string" || typeof e.id !== "string") throw Error("Проверьте события");
+  for (const s of p.stories) {
+    if (
+      !/^[a-zA-Z0-9_-]+$/.test(s.id) ||
+      !Array.isArray(s.events) ||
+      !Array.isArray(s.scenes) ||
+      !s.scenes.length ||
+      s.scenes.length > 160 ||
+      !s.scenes.every(
+        (x) =>
+          typeof x.text === "string" &&
+          typeof x.title === "string" &&
+          Number.isInteger(x.seconds) &&
+          x.seconds > 0 &&
+          x.seconds <= 60,
+      )
+    )
+      throw Error("Проверьте сцены");
+    s.versions ??= [];
+    s.revision ??= 1;
+    if (!Number.isSafeInteger(s.revision) || !Array.isArray(s.versions))
+      throw Error("Неизвестный формат версий");
+  }
+  p.media ??= {};
+  for (const v of Object.values(p.media))
+    if (!isData(v)) throw Error("Допустимы только встроенные медиа");
+  return p;
+}
+function download(name, data, type = "application/json") {
+  const a = document.createElement("a");
+  a.download = name;
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));
+  a.href = url;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 20000);
+}
+function make(e, style = 0) {
+  const title = e.title,
+    detail = e.detail || title,
+    hook = [title, "Как это началось?", "Что я хочу проверить?"][style];
+  const parts = detail.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const texts =
+    style === 0 ? [hook, ...parts] : style === 1 ? [hook, ...parts, title] : [hook, title, ...parts];
+  return {
+    id: crypto.randomUUID(),
+    title,
+    events: [e.id],
+    why: "Конкретный эпизод и его контекст из дневника.",
+    audience: e.kind || "Подписчики дневника",
+    format: ["От первого лица", "Документальный", "Вопрос и ответ"][style],
+    extra: "Подберите кадр из медиатеки",
+    status: "Черновик",
+    revision: 1,
+    post: detail,
+    versions: [],
+    scenes: texts.map((text, i) => ({
+      title: i === 0 ? hook : i === texts.length - 1 ? "В фокусе" : "Деталь",
+      text,
+      label: e.kind,
+      seconds: Math.min(15, Math.max(3, Math.ceil(text.length / 14))),
+      visual: "Кинетические титры, тёмный фон. Плавный наезд.",
+      sound: "Лёгкий пульс",
+      transition: "Склейка",
+    })),
+  };
+}
+function build(p) {
+  const used = new Set(p.stories.flatMap((s) => s.events));
+  for (const e of p.events
+    .filter((e) => !e.sensitive && !used.has(e.id))
+    .slice(0, Math.max(0, 10 - p.stories.length)))
+    p.stories.push(make(e));
+  return p;
+}
+function load(p, r = 0) {
+  for (const url of videos.values()) URL.revokeObjectURL(url);
+  videos.clear();
+  P = build(check(p));
+  selected = 0;
+  rev = r;
+  $("day").value = P.date;
+  go(0);
+}
+function storeDB(action) {
+  return new Promise((ok, bad) => {
+    const op = indexedDB.open("take-studio-v1", 1);
+    op.onupgradeneeded = () => op.result.createObjectStore("private");
+    op.onerror = () => bad(Error("Хранилище недоступно"));
+    op.onsuccess = () => {
+      const db = op.result,
+        t = db.transaction("private", "readwrite"),
+        o = t.objectStore("private");
+      const req =
+        action === "save"
+          ? o.put(P, P.date)
+          : action === "read"
+            ? o.get($("day").value)
+            : o.delete($("day").value);
+      t.oncomplete = () => {
+        db.close();
+        ok(req.result);
+      };
+      t.onabort = () => bad(Error("Не удалось сохранить копию"));
+    };
+  });
+}
+function changed() {
+  if (remember) storeDB("save").catch((err) => note(err.message));
+}
+function go(i) {
+  tab = i;
+  render();
+  window.scrollTo(0, 0);
+}
+const choice = () =>
+  '<select id="choice" class="wide" aria-label="История">' +
+  P.stories
+    .map(
+      (s, i) =>
+        '<option value="' +
+        i +
+        '" ' +
+        (i === selected ? "selected" : "") +
+        ">" +
+        E(s.title) +
+        "</option>",
+    )
+    .join("") +
+  "</select>";
+function idea(s, i) {
+  const cover = media(s, "cover");
+  return (
+    "<article>" +
+    (cover ? '<img class="thumb" src="' + cover + '" alt="">' : "") +
+    tag((s.star ? "★  " : "") + s.format + " · " + dur(s) + " с") +
+    "<h2>" +
+    E(s.title) +
+    "</h2><p>" +
+    E(s.why) +
+    "</p><small>" +
+    E(s.audience) +
+    "</small>" +
+    line("Первые 3 секунды", s.scenes[0].title, s.status + " · монтаж $0") +
+    '<div class="row">' +
+    btn("Сценарий", "select", i, true) +
+    btn("Студия", "studio", i) +
+    btn(s.star ? "★" : "☆", "star", i) +
+    "</div></article>"
+  );
+}
+function dashboard() {
+  const featured = P.stories.find((s) => media(s, "master") && s.status !== "Архив") || P.stories[0];
+  const meals = P.events.filter((e) => e.meal);
+  let top =
+    '<div class="pair"><h1>' +
+    E(P.date === today() ? "Сегодня" : P.date) +
+    "</h1>" +
+    tag((P.preliminary === false ? "Собрано" : "Предварительно") + " · " + P.date) +
+    "</div>";
+  if (!P.events.length && !P.stories.length)
+    return (
+      top +
+      '<article class="hero">' +
+      tag("01   /   Начало") +
+      '<h2>С чего начался ваш день?</h2><p>Откройте закрытый комплект Take, запись дневника или добавьте событие. Без источников подборка остаётся пустой.</p><div class="row">' +
+      btn("Открыть комплект", "import", "", true) +
+      btn("Подключить Take", "auth") +
+      "</div></article>" +
+      addEvent()
+    );
+  return (
+    top +
+    '<div class="layout"><div class="stack">' +
+    (featured
+      ? '<article class="hero">' +
+        tag("В фокусе   /   " + dur(featured) + " с") +
+        (media(featured, "cover")
+          ? '<img class="thumb" src="' + media(featured, "cover") + '" alt="Обложка">'
+          : "") +
+        "<h2>" +
+        E(featured.title) +
+        "</h2><p>" +
+        E(featured.why) +
+        '</p><div class="row">' +
+        btn(
+          media(featured, "master") ? "▶ Смотреть монтаж" : "Открыть студию",
+          "studio",
+          P.stories.indexOf(featured),
+          true,
+        ) +
+        btn("Идеи · " + P.stories.length, "tab", 1) +
+        "</div></article>"
+      : "") +
+    "<article>" +
+    tag("Питание") +
+    (meals.length
+      ? meals
+          .map((e) => line(e.meal.name + " · " + (e.meal.grams ?? "—") + " г", e.detail, e.meal.basis))
+          .join("") + nutrition(meals)
+      : "Нет записей за этот период") +
+    "</article>" +
+    addEvent() +
+    "</div><article>" +
+    tag("Хронология   /   " + P.events.length) +
+    P.events
+      .map(
+        (e) =>
+          (e.photo && isData(P.media[e.photo])
+            ? '<img class="thumb" alt="Фото дня" src="' + P.media[e.photo] + '">'
+            : "") +
+          line((e.time ? e.time + " · " : "") + e.title, e.detail, (e.source || "") + " · закрыто"),
+      )
+      .join("") +
+    "</article></div>"
+  );
+}
+function nutrition(meals) {
+  if (new Set(meals.map((e) => e.date)).size > 1)
+    return [...new Set(meals.map((e) => e.date))]
+      .map((d) => tag(d) + nutrition(meals.filter((e) => e.date === d)))
+      .join("");
+  return (
+    "<small>Расчёт по известным записям. Пропуски обозначены прочерком.</small><p>" +
+    Object.entries({
+      kcal: "ккал",
+      protein: "Б",
+      fat: "Ж",
+      carbs: "У",
+      sugar: "Сахар",
+      fiber: "Клетчатка",
+    })
+      .map(
+        ([k, l]) =>
+          l +
+          " " +
+          (meals.every((e) => Number.isFinite(e.meal.calculated?.[k]))
+            ? meals.reduce((v, e) => v + e.meal.calculated[k], 0).toFixed(1)
+            : "—"),
+      )
+      .join(" · ") +
+    "</p>"
+  );
+}
+function addEvent() {
+  return (
+    '<details><summary>Добавить закрытую запись</summary><label>Заголовок<input id="subject" maxlength="100"></label><label>Что произошло<textarea id="detail" maxlength="1000"></textarea></label>' +
+    btn("Создать идею", "event") +
+    "</details>"
+  );
+}
+function editor(s) {
+  return (
+    '<article><div class="row">' +
+    ["Дневник", "Документальный", "Вопрос"].map((t, i) => btn(t, "variant", i)).join("") +
+    '</div><p>Варианты по первой записи. Сохранение создаёт новую версию.</p><label>Название<input id="name" value="' +
+    E(s.title) +
+    '"></label>' +
+    s.scenes
+      .map(
+        (x, i) =>
+          '<div class="line">' +
+          tag("План " + (i + 1)) +
+          '<label>Титр<textarea id="h' +
+          i +
+          '">' +
+          E(x.title) +
+          '</textarea></label><label>Текст / черновик диктора<textarea id="t' +
+          i +
+          '">' +
+          E(x.text) +
+          '</textarea></label><label>Секунды<input type="number" min="1" max="60" id="d' +
+          i +
+          '" value="' +
+          x.seconds +
+          '"></label><label>Кадр<input type="file" id="pic' +
+          i +
+          '" accept="image/png,image/jpeg"></label><label><input type="checkbox" style="display:inline;width:auto" id="cut' +
+          i +
+          '"> Убрать сцену</label></div>',
+      )
+      .join("") +
+    '<label>Пост<textarea id="post">' +
+    E(s.post) +
+    "</textarea></label>" +
+    btn("Сохранить версию", "edit", "", true) +
+    "</article>"
+  );
+}
+function board(s) {
+  let start = 0;
+  return (
+    "<article>" +
+    tag("Раскадровка · v" + s.revision) +
+    '<div class="timeline">' +
+    s.scenes
+      .map(
+        (x, i) =>
+          '<button data-do="seek" data-id="' +
+          i +
+          '" style="flex:' +
+          x.seconds +
+          '">' +
+          (i + 1) +
+          "</button>",
+      )
+      .join("") +
+    "</div>" +
+    s.scenes
+      .map((x, i) => {
+        const a = start;
+        start += x.seconds;
+        return line(
+          i + 1 + " · " + a + "–" + start + " с   " + x.title,
+          x.text,
+          [x.visual, x.asset, x.sound, x.transition, "$0"].filter(Boolean).join(" · "),
+        );
+      })
+      .join("") +
+    line(
+      "Источники",
+      source(s)
+        .map((e) => e.source)
+        .join(" · "),
+      s.extra,
+    ) +
+    line("Текст поста", s.post, "Предложение редактора · без публикации") +
+    btn("Субтитры SRT", "srt") +
+    "</article>"
+  );
+}
+function watch(s) {
+  const m = media(s, "master"),
+    v = media(s);
+  return (
+    "<article>" +
+    tag(m ? "Монтаж · локальная версия" : "Аниматик · v" + s.revision) +
+    (m || v
+      ? '<video id="screen" controls playsinline preload="metadata" src="' +
+        videoURL(m || v) +
+        '"></video><div class="row">' +
+        (m && v ? btn("Аниматик", "play") + btn("Монтаж", "master") : "") +
+        btn("Скачать", "download") +
+        (s.stage === 2 && !m ? btn("Использовать эту сборку", "finish") : "") +
+        "</div>"
+      : '<canvas id="canvas" width="540" height="960"></canvas><div class="row">' +
+        btn("▶ Просмотр", "preview") +
+        btn("Собрать бесплатно", "record", "", true) +
+        "</div>") +
+    '<p>Титры и инструментальный ритм. Без синтеза голоса.</p><div class="row">' +
+    btn("Правки", "tab", 2) +
+    btn("Утверждения", "tab", 4) +
+    btn("Смета", "tab", 6) +
+    "</div></article>"
+  );
+}
+function finance(s) {
+  const scene = s.scenes.findIndex((x) => x.style === "jar" || x.style === "white");
+  return (
+    "<article>" +
+    tag("На этот выпуск") +
+    '<div class="metric">$0 · 0 ₽</div><p>Бесплатный монтаж на устройстве. Согласовано $0. Списаний из редактора нет. Остаток $0.</p>' +
+    s.scenes.map((x, i) => line(i + 1 + " · " + x.title, x.seconds + " с · локально · $0")).join("") +
+    "</article><article>" +
+    tag("Альтернативы · справочно на 12.12.2026") +
+    "<h2>Одна вставка до 5 секунд</h2><p>Сцена " +
+    (Math.max(0, scene) + 1) +
+    ". Один дубль через MixMedia, обрезка по таймлайну. Остальные сцены локальные.</p>" +
+    [
+      ["Эконом", "Wan 2.2 Fast · 480p", 0.085],
+      ["Стандарт", "Grok Imagine 1.5 Lite · 720p", 0.195],
+      ["Детализация", "Grok Imagine 1.5 Lite · 1080p", 0.91],
+      ["Движение", "Seedance 2.5 Flash · 720p", 0.926],
+    ]
+      .map(([l, m, c]) =>
+        line(l + " · $" + c + " / " + (c * 82.7937).toFixed(2) + " ₽", m, "1 × 5 с · только видео"),
+      )
+      .join("") +
+    "<p>Курс ЦБ 82,7937 ₽/$ на 12.12.2026. Счёт, права, доплаты за загрузку, референсы и полный предел не подтверждены. Смету нельзя оплатить. Перед заказом нужен новый расчёт.</p>" +
+    btn("Выбрать бесплатный монтаж", "tab", 3, true) +
+    "</article>"
+  );
+}
+function approvals(s) {
+  return (
+    "<article>" +
+    tag("Для версии " + s.revision) +
+    "<h2>" +
+    E(s.title) +
+    "</h2>" +
+    ["Сценарий", "Аниматик", "Монтаж"]
+      .map(
+        (l, i) =>
+          '<div class="line pair">' +
+          l +
+          ((s.stage || 0) > i
+            ? " ✓"
+            : (s.stage || 0) === i && (i === 0 || media(s, i === 1 ? "preview" : "master"))
+              ? btn("Утвердить", "approve", i)
+              : "Ожидает") +
+          "</div>",
+      )
+      .join("") +
+    line("Расходы заблокированы", "Отдельная подпись владельца отсутствует.") +
+    line("Публикация заблокирована", "Доступна подготовка текстов и ручного комплекта.") +
+    '<div class="row">' +
+    btn("На доработку", "revise") +
+    btn("Отложить", "defer") +
+    btn("Архив", "archive") +
+    "</div></article>"
+  );
+}
+const channels = [
+  "Telegram",
+  "YouTube Shorts",
+  "Instagram Reels",
+  "TikTok",
+  "VK Клипы",
+  "Личный сайт",
+  "Сайт Murr",
+];
+function calendar(s) {
+  return (
+    "<article>" +
+    tag("Только план · время МСК") +
+    '<label>Площадка<select id="channel">' +
+    channels.map((x) => "<option>" + x + "</option>").join("") +
+    '</select></label><label>Аккаунт<input id="account"></label><label>Дата и время<input id="when" type="datetime-local"></label><label>Текст<textarea id="caption">' +
+    E(s.post) +
+    "</textarea></label>" +
+    btn("В план", "plan") +
+    " " +
+    btn("Скачать текст", "copy") +
+    "<p>Отправки нет. Дата и аккаунт остаются в закрытом плане.</p></article><article>" +
+    tag("Календарь") +
+    ((P.calendar || [])
+      .map((x) =>
+        line(
+          x.when.replace("T", " ") + " · " + x.channel,
+          x.text,
+          x.account + " · " + x.title + " v" + x.rev + " · черновик",
+        ),
+      )
+      .join("") || "Пока пусто") +
+    "</article>"
+  );
+}
+function render() {
+  playing = null;
+  $("nav").innerHTML = sections
+    .map(
+      (name, i) =>
+        '<button data-do="tab" data-id="' +
+        i +
+        '" class="' +
+        (tab === i ? "on" : "") +
+        '">' +
+        name +
+        "</button>",
+    )
+    .join("");
+  $("nav").querySelector(".on").scrollIntoView({ block: "nearest", inline: "nearest" });
+  let s = P.stories[selected],
+    body = "";
+  if (!tab) body = dashboard();
+  else if (tab === 1)
+    body = '<div class="grid">' + (P.stories.map(idea).join("") || "Добавьте событие") + "</div>";
+  else if (tab === 5)
+    body =
+      '<div class="grid">' +
+      (Object.entries(P.media)
+        .map(
+          ([k, v]) =>
+            "<article>" +
+            tag(k) +
+            (v.startsWith("data:image")
+              ? '<img src="' + v + '" alt="">'
+              : '<video controls playsinline preload="metadata" src="' + videoURL(v) + '"></video>') +
+            "</article>",
+        )
+        .join("") || "<p>Импортируйте комплект или добавьте фотографию к сцене.</p>") +
+      "</div>";
+  else if (tab === 8)
+    body =
+      "<article>" +
+      line(
+        "Результаты",
+        "Историй — " +
+          P.stories.length +
+          " · локальных сборок — " +
+          P.stories.filter((x) => media(x)).length,
+      ) +
+      line(
+        "Просмотры и удержание",
+        "Нет подключённых источников статистики. Нулевые значения не подставляются.",
+      ) +
+      "</article>";
+  else if (!s) body = btn("Сначала добавить событие", "tab", 0);
+  else {
+    body =
+      choice() +
+      "<h3>" +
+      E(s.status) +
+      " · v" +
+      s.revision +
+      " · " +
+      dur(s) +
+      ' с</h3><div class="layout">';
+    if (tab === 2)
+      body +=
+        editor(s) +
+        '<div class="stack">' +
+        board(s) +
+        "<article>" +
+        tag("Версии") +
+        (s.versions.map((x, i) => btn("Вернуть v" + x.revision, "restore", i)).join(" ") ||
+          "Первая версия") +
+        "</article></div>";
+    if (tab === 3) body += watch(s) + board(s);
+    if (tab === 4) body += approvals(s) + watch(s);
+    if (tab === 6) body += finance(s);
+    if (tab === 7) body += calendar(s);
+    body += "</div>";
+  }
+  $("view").innerHTML = (tab ? "<h1>" + sections[tab] + "</h1>" : "") + body;
+  if ($("choice"))
+    $("choice").onchange = (e) => {
+      selected = +e.target.value;
+      render();
+    };
+  if ($("canvas")) draw(s, 0, []);
+}
+function frameKey(s, i) {
+  return s.id + "-v" + s.revision + "-photo-" + i;
+}
+function draw(s, t, images) {
+  let ctx = $("canvas").getContext("2d"),
+    n = 0;
+  while (n < s.scenes.length - 1 && t >= s.scenes[n].seconds) t -= s.scenes[n++].seconds;
+  let x = s.scenes[n],
+    k = t / x.seconds,
+    ink = "#dcfa89";
+  ctx.fillStyle = "#192e2a";
+  ctx.fillRect(0, 0, 540, 960);
+  ctx.fillStyle = ink;
+  ctx.font = "bold 17px sans-serif";
+  ctx.fillText("TAKE   /   " + P.date + "      •      " + (n + 1) + " / " + s.scenes.length, 40, 90);
+  const pic = images[n];
+  if (pic) {
+    let scale = Math.max(450 / pic.width, 340 / pic.height) * (1 + 0.08 * k);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(40, 120, 450, 340);
+    ctx.clip();
+    ctx.drawImage(
+      pic,
+      265 - (pic.width * scale) / 2,
+      290 - (pic.height * scale) / 2,
+      pic.width * scale,
+      pic.height * scale,
+    );
+    ctx.restore();
+  } else {
+    ctx.save();
+    ctx.translate(259, 301);
+    ctx.rotate(0.1 + k * 0.5);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2;
+    for (let j = 0; j < 13; j++) {
+      ctx.rotate(0.1);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 115 + k * 22, 40 + j * 7, 0, 0, 7);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.fillStyle = ink;
+  ctx.fillRect(40, 836, 430 * k, 4);
+  function wrap(text, y, size, limit) {
+    ctx.font = "bold " + size + "px sans-serif";
+    let a = [""];
+    for (let w of String(text).split(/\s+/)) {
+      let chunk = (a.at(-1) + " " + w).trim();
+      if (ctx.measureText(chunk).width > 428 && a.at(-1)) a.push(w);
+      else a[a.length - 1] = chunk;
+    }
+    if (a.length > limit && size > 15) return wrap(text, y, size - 2, limit);
+    a.slice(0, limit).forEach((l, i) => ctx.fillText(l, 40, y + (size + 5) * i, 428));
+  }
+  wrap(x.title, 515 + 14 * Math.exp(-t * 6), 39, 3);
+  ctx.fillStyle = "#f8f6ea";
+  wrap(x.text, 669, 23, 5);
+}
+async function preview(s, record = false) {
+  if (playing) return;
+  const token = (playing = {}),
+    c = $("canvas");
+  const pics = await Promise.all(
+    s.scenes.map(async (x, i) => {
+      let url = P.media[frameKey(s, i)];
+      if (!url) return;
+      let img = new Image();
+      img.src = url;
+      await img.decode();
+      return img;
+    }),
+  );
+  let recorder,
+    stream,
+    ac,
+    chunks = [];
+  if (record) {
+    const mime = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/webm;codecs=vp8,opus"].find((x) =>
+      MediaRecorder.isTypeSupported(x),
+    );
+    if (!mime) throw Error("Браузер не поддерживает запись");
+    stream = c.captureStream(24);
+    ac = new AudioContext();
+    await ac.resume();
+    let dest = ac.createMediaStreamDestination();
+    stream.addTrack(dest.stream.getAudioTracks()[0]);
+    for (let i = 0; i < dur(s) * 2; i++) {
+      let osc = ac.createOscillator(),
+        gain = ac.createGain(),
+        t = ac.currentTime + i / 2;
+      osc.frequency.value = [196, 294, 392, 330][i % 4];
+      gain.gain.setValueAtTime(0.065, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+      osc.connect(gain);
+      gain.connect(dest);
+      osc.start(t);
+      osc.stop(t + 0.41);
+    }
+    recorder = new MediaRecorder(stream, { mimeType: mime });
+    recorder.ondataavailable = (e) => chunks.push(e.data);
+    recorder.start();
+    note("Запись на устройстве. Оставьте вкладку открытой.");
+  }
+  try {
+    const start = performance.now();
+    while (token === playing && performance.now() - start < dur(s) * 1000) {
+      draw(s, (performance.now() - start) / 1000, pics);
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    if (recorder) {
+      await new Promise((r) => {
+        recorder.onstop = r;
+        recorder.stop();
+      });
+      if (playing !== token) return;
+      let blob = new Blob(chunks, { type: recorder.mimeType.split(";")[0] });
+      if (!blob.size) throw Error("Запись не получена");
+      const url = await asData(blob);
+      P.media[s.id + "-preview"] = url;
+      if (s.stage >= 2) P.media[s.id + "-master"] = url;
+      changed();
+      render();
+      note("Сборка сохранена в комплекте");
+    }
+  } finally {
+    if (token === playing) playing = null;
+    stream?.getTracks().forEach((x) => x.stop());
+    ac?.close();
+  }
+}
+const asData = (f) =>
+  new Promise((resolve, reject) => {
+    let r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = reject;
+    r.readAsDataURL(f);
+  });
+function version(s, next) {
+  if (s.versions.length >= 50) throw Error("Выгрузите архив проекта. Достигнут предел 50 версий.");
+  const { versions, ...current } = s;
+  for (let k of ["preview", "master", "cover"]) {
+    if (media(s, k)) P.media[s.id + "-v" + s.revision + "-" + k] = media(s, k);
+    delete P.media[s.id + "-" + k];
+  }
+  versions.push(current);
+  P.stories[selected] = {
+    ...current,
+    ...next,
+    id: s.id,
+    revision: s.revision + 1,
+    versions,
+    stage: 0,
+    status: "Черновик",
+  };
+}
+async function act(a, i) {
+  const s = P.stories[selected];
+  if (a === "tab") return go(i);
+  if (a === "import") return $("file").click();
+  if (a === "auth") {
+    $("tools").open = true;
+    return $("tools").scrollIntoView();
+  }
+  if (a === "event") {
+    let title = $("subject").value.trim(),
+      detail = $("detail").value.trim();
+    if (!title || !detail) throw Error("Нужны заголовок и текст");
+    const e = {
+      id: crypto.randomUUID(),
+      title,
+      detail,
+      source: "Ввод автора",
+      date: P.date,
+      privacy: "private",
+      kind: "Заметка",
+    };
+    P.events.push(e);
+    P.stories.push(make(e));
+    selected = P.stories.length - 1;
+    changed();
+    return go(2);
+  }
+  if (a === "select" || a === "studio") {
+    selected = i;
+    return go(a === "select" ? 2 : 3);
+  }
+  if (a === "star") P.stories[i].star = !P.stories[i].star;
+  if (a === "variant") {
+    let e = source(s)[0];
+    if (!e) throw Error("Нет записи");
+    version(s, make(e, i));
+  }
+  if (a === "edit") {
+    const scenes = [],
+      pics = {};
+    for (let n = 0; n < s.scenes.length; n++) {
+      if ($("cut" + n).checked) continue;
+      let title = $("h" + n).value.trim(),
+        text = $("t" + n).value.trim(),
+        seconds = +$("d" + n).value;
+      if (!title || !text || title.length > 100 || text.length > 220)
+        throw Error("Сократите титр до 100 знаков и текст до 220");
+      if (seconds < 1 || seconds > 60 || !Number.isInteger(seconds))
+        throw Error("Проверьте текст и длительность 1–60 с");
+      let f = $("pic" + n).files[0],
+        pic = P.media[frameKey(s, n)];
+      if (f) {
+        if (f.size > 4000000 || !/^image\/(png|jpeg)$/.test(f.type))
+          throw Error("Фото JPEG/PNG до 4 МБ");
+        pic = await asData(f);
+      }
+      if (pic) pics[scenes.length] = pic;
+      scenes.push({
+        ...s.scenes[n],
+        title,
+        text,
+        seconds,
+        ...(f ? { asset: f.name, visual: "Фото автора, плавный наезд" } : {}),
+      });
+    }
+    if (!scenes.length) throw Error("Оставьте хотя бы одну сцену");
+    version(s, { title: $("name").value, post: $("post").value, scenes });
+    for (const [n, p] of Object.entries(pics)) P.media[frameKey(P.stories[selected], n)] = p;
+    note("Сохранено. Для новых версий без фото используется графика.");
+  }
+  if (a === "restore") {
+    let old = s.versions[i];
+    check({ date: P.date, events: [], stories: [old] });
+    delete old.versions;
+    version(s, old);
+    for (const k of ["preview", "master", "cover"]) {
+      const f = P.media[s.id + "-v" + old.revision + "-" + k];
+      if (f) P.media[s.id + "-" + k] = f;
+    }
+  }
+  if (a === "approve" && i === (s.stage || 0) && (!i || media(s, i === 1 ? "preview" : "master"))) {
+    s.stage = i + 1;
+    s.status = ["Сценарий принят", "Аниматик принят", "Монтаж принят"][i];
+  }
+  if (a === "revise") {
+    s.stage = 0;
+    s.status = "На доработке";
+    changed();
+    return go(2);
+  }
+  if (a === "defer" || a === "archive") s.status = a === "defer" ? "Отложено" : "Архив";
+  if (a === "preview" || a === "record") return preview(s, a === "record");
+  if (a === "play" || a === "master") {
+    $("screen").src = videoURL(media(s, a === "play" ? "preview" : "master"));
+    return $("screen").play();
+  }
+  if (a === "seek") {
+    const t = s.scenes.slice(0, i).reduce((n, x) => n + x.seconds, 0);
+    if ($("screen")) $("screen").currentTime = t;
+    else if ($("canvas")) draw(s, t, []);
+    return;
+  }
+  if (a === "srt") {
+    let start = 0,
+      stamp = (t) => new Date(t * 1000).toISOString().slice(11, 19) + ",000";
+    return download(
+      s.id + ".srt",
+      s.scenes
+        .map((x, i) => [i + 1, stamp(start) + " --> " + stamp((start += x.seconds)), x.text].join("\n"))
+        .join("\n\n"),
+      "text/plain",
+    );
+  }
+  if (a === "download" || a === "finish") {
+    const v = [...videos].find((x) => x[1] === $("screen").src)?.[0];
+    if (!v) return;
+    if (a === "finish") {
+      if (s.stage !== 2 || media(s) !== v) return;
+      s.status = "Бесплатный монтаж";
+      P.media[s.id + "-master"] = v;
+    } else {
+      const link = document.createElement("a");
+      link.href = videoURL(v);
+      link.download = s.id + "-v" + s.revision + (v.startsWith("data:video/mp4") ? ".mp4" : ".webm");
+      link.click();
+      return;
+    }
+  }
+  if (a === "plan" || a === "copy") {
+    let plan = {
+      channel: $("channel").value,
+      account: $("account").value,
+      when: $("when").value,
+      text: $("caption").value,
+      title: s.title,
+      rev: s.revision,
+      id: s.id,
+    };
+    if (a === "copy") return download("post.txt", plan.title + "\n\n" + plan.text, "text/plain");
+    if (!plan.account || !plan.when || !plan.text) throw Error("Нужны аккаунт, время и текст");
+    (P.calendar ??= []).push(plan);
+  }
+  changed();
+  render();
+}
+const handle = (fn) => async (e) => {
+  try {
+    await fn(e);
+  } catch (err) {
+    playing = null;
+    note(err.message || "Ошибка ввода");
+  }
+};
+document.addEventListener(
+  "click",
+  handle((e) => {
+    let b = e.target.closest("[data-do]");
+    if (b) return act(b.dataset.do, +b.dataset.id);
+  }),
+);
+$("open").onclick = $("import").onclick = () => $("file").click();
+$("backup").onclick = () => download("Take-" + P.date + ".json", str(P));
+$("local").onclick = handle(async () => {
+  await storeDB("save");
+  remember = true;
+  note("На устройстве включено автосохранение");
+});
+$("resume").onclick = handle(async () => {
+  const p = await storeDB("read");
+  if (!p) throw Error("Копия не найдена");
+  load(p);
+  remember = true;
+});
+$("erase").onclick = handle(async () => {
+  await storeDB("delete");
+  remember = false;
+  note("Локальная копия за выбранную дату удалена");
+});
+$("file").onchange = handle(async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  e.target.value = "";
+  if (f.size > 80000000) throw Error("Файл больше 80 МБ");
+  const text = await f.text();
+  remember = false;
+  if (/\.(md|txt)$/i.test(f.name)) {
+    const date = $("day").value;
+    const events = text
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.length > 10 && !l.startsWith("#"))
+      .slice(0, 200)
+      .map((l) => ({
+        id: crypto.randomUUID(),
+        date,
+        title: l.slice(0, 70),
+        detail: l,
+        source: f.name,
+        privacy: "private",
+        sensitive: /паспорт|дет[ие]|банк|семь[яи]|адрес|врач|диагноз|переписк/i.test(l),
+      }));
+    load({ date, events, stories: [] });
+  } else load(JSON.parse(text));
+});
+async function remote(mode) {
+  const date = $("day").value,
+    headers = { Authorization: "Bearer " + $("token").value };
+  if (!date || !$("token").value) throw Error("Укажите дату и ключ Take");
+  const init = { headers };
+  if (mode === "push") {
+    if (date !== P.date) throw Error("Дата отличается от открытого проекта");
+    const { media, ...project } = P;
+    init.method = "PUT";
+    init.body = str({ revision: rev, project });
+    headers["Content-Type"] = "application/json";
+  }
+  const r = await fetch("/v1/studio/" + (mode === "box" ? "dropbox" : "day") + "?date=" + date, init);
+  if (!r.ok)
+    throw Error(
+      {
+        401: "Проверьте ключ Take",
+        404: "Комплект не найден",
+        409: "Есть более новая версия. Сохраните локально и обновите день.",
+        503: "Dropbox не подключён",
+      }[r.status] || "Ошибка " + r.status,
+    );
+  const data = await r.json();
+  if (mode === "push") {
+    rev = data.revision;
+    return note("Метаданные сохранены · " + rev);
+  }
+  if (mode === "box") return load(data);
+  if (!data.project) throw Error("День ещё не сохранён");
+  if (P.date === date)
+    for (const s of data.project.stories) {
+      const prev = P.stories.find(
+        (x) => x.id === s.id && x.revision === s.revision && str(x.scenes) === str(s.scenes),
+      );
+      if (prev)
+        for (const [k, v] of Object.entries(P.media))
+          if (k.startsWith(s.id + "-")) (data.project.media ??= {})[k] = v;
+    }
+  load(data.project, data.revision);
+}
+for (const id of ["cloud", "push", "box"]) $(id).onclick = handle(() => remote(id));
+if (location.protocol === "file:") $("remote").hidden = true;
+const seed = JSON.parse($("project").textContent);
+load(seed.date ? seed : P);
+</script></html>
