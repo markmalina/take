@@ -339,16 +339,50 @@ a:focus-visible {
     font-size: 11px;
   }
 }
+[hidden]{display:none!important}
+#sources,dialog pre{overflow-wrap:anywhere}
+#sources .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}
+#sources article, #sources input{min-width:0;max-width:100%}
+#sources a{display:inline-block;padding:10px 0}
+#feedback{font-weight:bold}
+dialog{max-width:min(94vw,700px);border:0;border-radius:20px}
+dialog pre{white-space:pre-wrap;font:inherit}
+dialog img{display:block;max-width:100%}
+dialog::backdrop{background:#0009}
+header{flex-wrap:wrap}
 </style>
-<main><header><div class="row"><b class="brand">TAKE</b><small>ЛИЧНАЯ СТУДИЯ</small></div><div class="row"><button id="open">Импорт</button><button id="backup">Сохранить</button></div></header>
+<main><header><div class="row"><b class="brand">TAKE</b><small>ЛИЧНАЯ СТУДИЯ</small></div><div class="row"><button id="manage">Источники</button><button id="open">Импорт</button><button id="backup">Сохранить</button></div></header>
 <nav id="nav"></nav><output id="notice" role="status"></output><section id="view"></section>
 <details id="tools"><summary>Источники и синхронизация</summary>
 <p>Файлы открываются на устройстве. Для резервной копии на личном устройстве включите локальное сохранение. Выгружайте JSON для переноса.</p>
 <div class="row"><input type="date" id="day"><button id="import">Открыть файл</button><button id="local">Сохранить на устройстве</button><button id="resume">Восстановить</button><button id="erase">Очистить копию</button></div>
 <input hidden id="file" type="file" accept=".json,.md,.txt,.take">
 <div id="remote"><h3>Личный кабинет</h3><p>Ключ остаётся в памяти вкладки. На сервер сохраняются только метаданные. При повторном входе загрузите видео из исходного комплекта.</p>
-<div class="row"><input id="token" type="password" placeholder="Ключ Take" autocomplete="off"><button id="cloud">Загрузить день</button><button id="box">Из Dropbox</button><button id="push">Сохранить в Take</button><a href="/">Журнал заданий ↗</a></div></div>
-</details><footer><small>Московское время · Закрытая редакция · Внешняя генерация и отправка выключены</small></footer></main>
+<div class="row"><input id="token" type="password" placeholder="Ключ Take" autocomplete="off"><button id="cloud">Загрузить день</button><button id="box">Из Dropbox</button><button id="push">Сохранить в Take</button><a href="/">Журнал заданий ↗</a></div><section id="sources"><h2>Закрытые источники</h2>
+<p>Введите ключ Take выше. Открывайте разрешения в том же браузере. После возврата нажмите «Проверить подключения».</p>
+<div class="row"><button id="refresh">Проверить подключения</button><button id="sync">Собрать за выбранную дату</button><button id="cached">Последняя сборка</button></div>
+<p role="status" id="feedback"></p>
+<div class="grid">
+<article><small>01 · События, еда и аудиозаметки</small><h3>GitHub и Gate</h3><b id="ghState"></b>
+<p>Создайте личное приложение. При установке выберите Only select repositories и отметьте согласованные проекты, включая Diary. Нужен только просмотр содержимого. Готовые расшифровки Gate откроются из дневника.</p>
+<div class="row"><button id="githubStart">Создать приложение GitHub</button><a id="install" target="_blank" rel="noopener noreferrer" hidden>Установить на выбранные проекты ↗</a><button hidden id="githubOff">Отключить</button></div></article>
+<article><small>02 · Фотографии, видео и аудио</small><h3>Dropbox</h3><b id="dbState"></b>
+<div id="dbGuide"><p><a href="https://www.dropbox.com/developers/apps/create" target="_blank" rel="noopener noreferrer">Создайте отдельное приложение ↗</a> Scoped access → Full Dropbox. В Permissions оставьте для Take только files.metadata.read и files.content.read, нажмите Submit.</p>
+<p>Dropbox даёт чтение всего аккаунта. Take ограничивает поиск папками /Camera Uploads и /Alpha/Voice. Выдача результатов остаётся в отдельной папке приложения.</p>
+<label>Settings → Redirect URIs → Add<input id="callback" readonly class="wide"></label>
+<div class="row"><input id="dbKey" placeholder="App key" autocomplete="off"><button id="dbStart">Получить ссылку</button></div>
+<a id="dbAuth" target="_blank" rel="noopener noreferrer" hidden>Разрешить чтение в Dropbox ↗</a></div>
+<button hidden id="dropboxOff">Отключить</button></article>
+<article><small>03 · Личные согласования</small><h3>Telegram</h3><b id="tgState"></b>
+<div id="botGuide"><p>В <a href="https://t.me/BotFather" rel="noopener noreferrer" target="_blank">@BotFather ↗</a> создайте отдельного бота командой /newbot. Вставьте токен здесь. До привязки не пишите боту.</p>
+<div class="row"><input type="password" id="botKey" autocomplete="off" placeholder="Токен нового бота"><button id="botStart">Подключить бота</button></div></div>
+<div class="row"><button id="pair" hidden>Получить ссылку привязки</button><a id="tgAuth" target="_blank" rel="noopener noreferrer" hidden>Открыть Telegram и нажать Start ↗</a><button id="confirmID" hidden></button><button hidden id="telegramOff">Отключить</button></div>
+<p>Сверьте ID из ответа бота с ID здесь. Для отправки версии себе откройте «Согласования». Расходы и публикации недоступны.</p></article>
+<article><small>04 · Московское время</small><h3>Расписание</h3><p>Обновляет сегодня и вчера. До 31 сборки. Изменённые вручную сценарии сохраняются отдельно.</p>
+<div class="row"><select id="interval" aria-label="Интервал"><option value="0">Выключено</option><option value="3">Каждые 3 часа</option><option value="6">Каждые 6 часов</option><option value="12">Каждые 12 часов</option><option value="24">Раз в сутки</option></select><button id="schedule">Применить</button></div><p id="planState"></p></article>
+</div></section>
+</div>
+</details><footer><small>Московское время · Закрытая редакция · Платная генерация и публикация закрыты</small></footer></main>
 <script type="application/json" id="project">{}</script>
 <script>
 "use strict";
@@ -442,8 +476,7 @@ function check(p) {
       throw Error("Неизвестный формат версий");
   }
   p.media ??= {};
-  for (const v of Object.values(p.media))
-    if (!isData(v)) throw Error("Допустимы только встроенные медиа");
+  for (const v of Object.values(p.media)) if (!isData(v)) throw Error("Допустимы только встроенные медиа");
   return p;
 }
 function download(name, data, type = "application/json") {
@@ -537,13 +570,7 @@ const choice = () =>
   P.stories
     .map(
       (s, i) =>
-        '<option value="' +
-        i +
-        '" ' +
-        (i === selected ? "selected" : "") +
-        ">" +
-        E(s.title) +
-        "</option>",
+        '<option value="' + i + '" ' + (i === selected ? "selected" : "") + ">" + E(s.title) + "</option>",
     )
     .join("") +
   "</select>";
@@ -622,13 +649,16 @@ function dashboard() {
     addEvent() +
     "</div><article>" +
     tag("Хронология   /   " + P.events.length) +
+    (P.collection ? "<p>" + E(P.collection) + "</p>" : "") +
     P.events
       .map(
-        (e) =>
+        (e, i) =>
           (e.photo && isData(P.media[e.photo])
             ? '<img class="thumb" alt="Фото дня" src="' + P.media[e.photo] + '">'
             : "") +
-          line((e.time ? e.time + " · " : "") + e.title, e.detail, (e.source || "") + " · закрыто"),
+          line((e.time ? e.time + " · " : "") + e.title, e.detail, (e.source || "") + " · закрыто") +
+          (e.watch ? btn("Текст Gate", "watch", i) : "") +
+          (e.kind === "Фото" && e.asset ? btn("Посмотреть фото", "photo", i) : ""),
       )
       .join("") +
     "</article></div>"
@@ -823,6 +853,9 @@ function approvals(s) {
     line("Расходы заблокированы", "Отдельная подпись владельца отсутствует.") +
     line("Публикация заблокирована", "Доступна подготовка текстов и ручного комплекта.") +
     '<div class="row">' +
+    (location.protocol !== "file:" && (s.stage || 0) < 3
+      ? btn("Отправить себе в Telegram", "review")
+      : "") +
     btn("На доработку", "revise") +
     btn("Отложить", "defer") +
     btn("Архив", "archive") +
@@ -1071,7 +1104,13 @@ async function preview(s, record = false) {
       if (!blob.size) throw Error("Запись не получена");
       const url = await asData(blob);
       P.media[s.id + "-preview"] = url;
-      if (s.stage >= 2) P.media[s.id + "-master"] = url;
+      if (s.stage >= 2) {
+        s.stage = 1;
+        s.status = "Требуется просмотр новой сборки";
+        delete s.telegramDecision;
+        delete P.media[s.id + "-master"];
+      }
+      delete s.clipHashes;
       changed();
       render();
       note("Сборка сохранена в комплекте");
@@ -1100,6 +1139,8 @@ function version(s, next) {
   P.stories[selected] = {
     ...current,
     ...next,
+    clipHashes: undefined,
+    telegramDecision: undefined,
     id: s.id,
     revision: s.revision + 1,
     versions,
@@ -1109,6 +1150,8 @@ function version(s, next) {
 }
 async function act(a, i) {
   const s = P.stories[selected];
+  if (a === "review") return sendReview();
+  if (a === "watch" || a === "photo") return openSource(a, i);
   if (a === "tab") return go(i);
   if (a === "import") return $("file").click();
   if (a === "auth") {
@@ -1159,8 +1202,7 @@ async function act(a, i) {
       let f = $("pic" + n).files[0],
         pic = P.media[frameKey(s, n)];
       if (f) {
-        if (f.size > 4000000 || !/^image\/(png|jpeg)$/.test(f.type))
-          throw Error("Фото JPEG/PNG до 4 МБ");
+        if (f.size > 4000000 || !/^image\/(png|jpeg)$/.test(f.type)) throw Error("Фото JPEG/PNG до 4 МБ");
         pic = await asData(f);
       }
       if (pic) pics[scenes.length] = pic;
@@ -1311,6 +1353,39 @@ $("file").onchange = handle(async (e) => {
     load({ date, events, stories: [] });
   } else load(JSON.parse(text));
 });
+function clipBytes(file) {
+  const raw = atob(file.split(",")[1]),
+    bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+async function clipDigest(file) {
+  const digest = await crypto.subtle.digest("SHA-256", clipBytes(file));
+  return Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, "0")).join("");
+}
+async function bindClips(p) {
+  for (const s of p.stories) {
+    for (const kind of ["preview", "master"]) {
+      const key = s.id + "-" + kind,
+        file = p.media[key];
+      if (!file) continue;
+      const digest = await clipDigest(file);
+      if (p.media[key] !== file || p !== P) throw Error("Сборка изменилась во время сохранения");
+      const phase = kind === "preview" ? 1 : 2;
+      if (
+        s.clipHashes?.[kind] !== digest &&
+        s.stage > phase &&
+        s.telegramDecision?.phase === phase &&
+        s.telegramDecision.mediaSha256 !== digest
+      ) {
+        s.stage = phase;
+        s.status = "Файл изменился. Требуется просмотр";
+        delete s.telegramDecision;
+      }
+      (s.clipHashes ??= {})[kind] = digest;
+    }
+  }
+}
 async function remote(mode) {
   const date = $("day").value,
     headers = { Authorization: "Bearer " + $("token").value };
@@ -1318,6 +1393,7 @@ async function remote(mode) {
   const init = { headers };
   if (mode === "push") {
     if (date !== P.date) throw Error("Дата отличается от открытого проекта");
+    await bindClips(P);
     const { media, ...project } = P;
     init.method = "PUT";
     init.body = str({ revision: rev, project });
@@ -1347,12 +1423,301 @@ async function remote(mode) {
       );
       if (prev)
         for (const [k, v] of Object.entries(P.media))
-          if (k.startsWith(s.id + "-")) (data.project.media ??= {})[k] = v;
+          if (k.startsWith(s.id + "-")) {
+            const expected = s.clipHashes?.[k.slice(s.id.length + 1)];
+            if (expected && expected !== (await clipDigest(v))) continue;
+            (data.project.media ??= {})[k] = v;
+          }
     }
   load(data.project, data.revision);
 }
 for (const id of ["cloud", "push", "box"]) $(id).onclick = handle(() => remote(id));
 if (location.protocol === "file:") $("remote").hidden = true;
+const sourceError = {
+  unauthorized: "Проверьте ключ Take",
+  missing: "Источник или материал ещё не подключён",
+  busy: "Сбор уже идёт",
+  github_install: "Завершите установку GitHub на выбранные проекты",
+  repo_scope: "Проверьте список выбранных репозиториев",
+  telegram_busy: "Бот занят или есть необработанные сообщения. Нужен отдельный новый бот",
+  pair_expired: "Ссылка истекла. Начните привязку заново",
+  webhook_unknown: "Проверьте подключение повторным вводом того же токена",
+  scope_changed: "Изменилась версия или доступ. Обновите данные",
+  review_exists: "Запрос уже зарегистрирован. Проверьте Telegram",
+  review_unknown: "Ответ не получен. Проверьте Telegram. Повтор заблокирован",
+  not_configured: "Проверьте адрес сервиса и ключ Take",
+  reconnect: "Ключ хранилища изменился. Восстановите прежний ключ Take",
+  invalid_input: "Проверьте поля и размер файла",
+};
+function authHeaders() {
+  const key = $("token").value.trim();
+  if (!key) throw Error("Введите ключ Take в личном кабинете");
+  return { Authorization: "Bearer " + key };
+}
+async function privateAPI(path, data) {
+  const headers = authHeaders(),
+    init = { headers, redirect: "error", cache: "no-store" };
+  if (data) {
+    init.method = "POST";
+    if (data instanceof FormData) init.body = data;
+    else {
+      headers["Content-Type"] = "application/json";
+      init.body = str(data);
+    }
+  }
+  const r = await fetch("/v1/sources/" + path, init);
+  if (!r.ok) {
+    const code = (await r.json().catch(() => ({}))).error;
+    throw Error(sourceError[code] || code || "Ошибка подключения");
+  }
+  return path === "photo" ? r.blob() : r.json();
+}
+const feedback = (x) => ($("feedback").textContent = x);
+function sourceAction(id, fn) {
+  const b = $(id);
+  b.onclick = async () => {
+    b.disabled = true;
+    feedback("Проверяю…");
+    try {
+      await fn();
+    } catch (err) {
+      feedback(err.message);
+      note(err.message);
+    } finally {
+      b.disabled = false;
+    }
+  };
+}
+function showSources() {
+  $("tools").open = true;
+  $("remote").scrollIntoView();
+  if (!$("token").value) $("token").focus({ preventScroll: true });
+}
+$("manage").onclick = showSources;
+$("callback").value = location.origin + "/v1/sources/dropbox/return";
+$("callback").onclick = () => $("callback").select();
+const stamp = (t) =>
+  t ? new Date(t).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" }) + " МСК" : "ещё нет";
+async function refresh() {
+  const s = await privateAPI("status");
+  $("ghState").textContent = s.github ? "Зарегистрировано · " + s.github : "Нет приложения";
+  $("githubStart").hidden = !!s.github;
+  $("install").hidden = !s.github;
+  if (s.github)
+    $("install").href = "https://github.com/apps/" + encodeURIComponent(s.github) + "/installations/new";
+  $("dbState").textContent = s.dropbox ? "Чтение разрешено" : "Не подключён";
+  $("dbGuide").hidden = s.dropbox;
+  $("tgState").textContent = s.telegram
+    ? "@" +
+      s.telegram +
+      (s.paired
+        ? " · Владелец подтверждён"
+        : s.ready
+          ? " · Сверьте ID после Start"
+          : " · Проверьте подключение")
+    : "Не подключён";
+  $("botGuide").hidden = s.ready;
+  $("pair").hidden = !s.ready || s.paired;
+  $("tgAuth").hidden = !!s.candidate || s.paired || !s.ready;
+  if (!$("tgAuth").hasAttribute("href")) $("tgAuth").hidden = true;
+  $("confirmID").hidden = !s.candidate;
+  $("confirmID").textContent = "Подтвердить мой ID " + s.candidate;
+  $("confirmID").dataset.owner = s.candidate || "";
+  for (const provider of ["github", "dropbox", "telegram"]) $(provider + "Off").hidden = !s[provider];
+  $("interval").value = String(s.plan?.hours || 0);
+  $("planState").textContent =
+    (s.plan?.hours ? "Ближайшая проверка после " + stamp(s.plan.next) : "Отключено") +
+    (s.plan?.error ? " · " + s.plan.error : "");
+  feedback(s.origin ? "Последняя проверка за сегодня · " + stamp(s.day) : "Не задан внешний адрес Take");
+}
+sourceAction("refresh", refresh);
+sourceAction("githubStart", async () => {
+  if (
+    (P.events.length || P.stories.length) &&
+    !confirm("Открыть GitHub в этой вкладке? Сначала сохраните несохранённые правки.")
+  )
+    return feedback("Без изменений");
+  const v = await privateAPI("github/start", {});
+  if (new URL(v.action).origin !== "https://github.com") throw Error("Ошибка адреса");
+  const f = document.createElement("form"),
+    input = document.createElement("input");
+  f.method = "POST";
+  f.action = v.action;
+  f.target = "_self";
+  input.type = "hidden";
+  input.name = "manifest";
+  input.value = str(v.manifest);
+  f.append(input);
+  document.body.append(f);
+  f.submit();
+  f.remove();
+  feedback("Завершите установку и откройте Take заново.");
+});
+for (const [id, path, key, domain] of [
+  ["db", "dropbox/start", "dbKey", "www.dropbox.com"],
+  ["tg", "telegram/pair", null, "t.me"],
+]) {
+  sourceAction(key ? "dbStart" : "pair", async () => {
+    const v = await privateAPI(path, key ? { appKey: $(key).value.trim() } : {});
+    if (new URL(v.link).origin !== "https://" + domain) throw Error("Ошибка адреса");
+    const a = $(id + "Auth");
+    a.href = v.link;
+    a.hidden = false;
+    feedback("Откройте ссылку ниже в течение 10 минут. Затем нажмите «Проверить подключения».");
+  });
+}
+sourceAction("botStart", async () => {
+  const token = $("botKey").value.trim();
+  $("botKey").value = "";
+  await privateAPI("telegram/start", { token });
+  await refresh();
+});
+sourceAction("confirmID", async () => {
+  await privateAPI("telegram/confirm", { id: $("confirmID").dataset.owner });
+  await refresh();
+});
+sourceAction("schedule", async () => {
+  await privateAPI("schedule", { hours: Number($("interval").value) });
+  await refresh();
+});
+for (const provider of ["github", "dropbox", "telegram"])
+  sourceAction(provider + "Off", async () => {
+    if (
+      !confirm(
+        "Отключить " +
+          provider +
+          "? " +
+          (provider === "telegram"
+            ? "Будет отключён вебхук."
+            : "Сборки источников и расписание будут удалены. Сохранённые проекты останутся. Отзовите доступ у провайдера отдельно."),
+      )
+    )
+      return feedback("Без изменений");
+    await privateAPI("disconnect", { provider });
+    for (const id of ["dbAuth", "tgAuth"]) {
+      $(id).removeAttribute("href");
+      $(id).hidden = true;
+    }
+    await refresh();
+  });
+async function savedDay(date) {
+  const r = await fetch("/v1/studio/day?date=" + encodeURIComponent(date), {
+    headers: authHeaders(),
+    cache: "no-store",
+  });
+  if (!r.ok) throw Error("Проверьте ключ и дату Take");
+  return r.json();
+}
+for (const id of ["sync", "cached"])
+  sourceAction(id, async () => {
+    const date = $("day").value;
+    const v = await privateAPI(id === "sync" ? "sync" : "day", { date });
+    if (!v.checked) throw Error("Сборки ещё нет");
+    const result = ["Проверка · " + stamp(v.checked), "Событий · " + v.events.length];
+    for (const k of ["github", "dropbox"]) {
+      if (v.errors[k]) result.push(k + " · " + (sourceError[v.errors[k]] || v.errors[k]));
+      if (v[k])
+        result.push(
+          k +
+            " · " +
+            stamp(v[k].at) +
+            (k === "github" ? " · проектов " + v[k].repos : "") +
+            (v[k].gaps.length ? " · нет данных или достигнут лимит · " + v[k].gaps.join(", ") : ""),
+        );
+    }
+    const info = result.join(" / ");
+    feedback(info);
+    if (!v.events.length) return;
+    const saved = await savedDay(date);
+    if (
+      (P.events.length || P.stories.length) &&
+      P.date !== date &&
+      !confirm("Открыть другой день? Несохранённые правки будут потеряны.")
+    )
+      return;
+    const useOpen = P.date === date && (P.events.length || P.stories.length);
+    const target = useOpen ? P : saved.project || { date, events: [], stories: [], preliminary: true };
+    if (useOpen && saved.revision !== rev)
+      throw Error("Есть другая сохранённая версия. Сохраните локальную копию и загрузите день.");
+    const freshIds = new Set(v.events.map((x) => x.id)),
+      used = new Set(target.stories.flatMap((s) => s.events));
+    const keep = target.events.filter(
+      (e) => !freshIds.has(e.id) && (!e.id.startsWith("src-") || used.has(e.id)),
+    );
+    target.events = [...v.events, ...keep];
+    target.preliminary = true;
+    target.collection = info;
+    remember = false;
+    load(target, useOpen ? rev : saved.revision);
+    note("Сборка открыта. Для записи проекта нажмите «Сохранить в Take».");
+  });
+async function openSource(a, i) {
+  const data = await privateAPI(a, { date: P.date, id: P.events[i].id });
+  const dlg = document.createElement("dialog"),
+    close = document.createElement("button");
+  close.textContent = "Закрыть";
+  close.onclick = () => dlg.close();
+  dlg.append(close);
+  const content = document.createElement(a === "photo" ? "img" : "pre");
+  if (a === "photo") content.src = URL.createObjectURL(data);
+  else content.textContent = data.text;
+  dlg.append(content);
+  document.body.append(dlg);
+  dlg.onclose = () => {
+    if (content.src) URL.revokeObjectURL(content.src);
+    dlg.remove();
+  };
+  dlg.showModal();
+}
+async function sendReview() {
+  const { media: assets, ...project } = P,
+    s = P.stories[selected],
+    phase = s.stage || 0,
+    pos = selected,
+    date = P.date;
+  const json = str(project),
+    file = assets[s.id + "-" + (phase === 1 ? "preview" : "master")];
+  const bot = await privateAPI("status");
+  if (!bot.paired) throw Error("Сначала привяжите владельца в «Источниках»");
+  const day = await savedDay(date);
+  if (str(day.project) !== json || day.revision !== rev)
+    throw Error("Сначала сохраните эту версию в Take");
+  const form = new FormData();
+  for (const [k, v] of Object.entries({
+    date,
+    index: pos,
+    phase,
+    digest: day.digest,
+    recipient: bot.recipient,
+    consent: "private-review",
+  }))
+    form.set(k, String(v));
+  if (phase) {
+    if (!/^data:video\/(mp4|webm);base64,/.test(file) || file.length > 26000032)
+      throw Error("Нужен MP4 или WebM до 19,5 МБ");
+    if (s.clipHashes?.[phase === 1 ? "preview" : "master"] !== (await clipDigest(file)))
+      throw Error("Сохраните сборку в Take заново");
+    const ext = file.startsWith("data:video/mp4") ? "mp4" : "webm";
+    form.set("clip", new Blob([clipBytes(file)], { type: "video/" + ext }), "take." + ext);
+  }
+  if (
+    !confirm(
+      "Передать в Telegram через @" +
+        bot.telegram +
+        " в личный чат владельца " +
+        ["текст сценария", "файл аниматика", "файл монтажа"][phase] +
+        " «" +
+        day.project.stories[pos].title +
+        "»?",
+    )
+  )
+    return;
+  await privateAPI("telegram/review", form);
+  note("Отправлено. После решения в Telegram загрузите день заново.");
+}
+
 const seed = JSON.parse($("project").textContent);
 load(seed.date ? seed : P);
+if (location.protocol === "file:") $("manage").hidden = true;
+else if (location.hash === "#sources") showSources();
 </script></html>
