@@ -1,4 +1,14 @@
-# Take video requests
+# Take
+
+## Сохранение и открытие проектов в Work
+
+На «выгрузи в Take», «сохрани как проект», «открой» или «продолжи выпуск» используй подключённый Dropbox. Сначала прочитай [порядок работы с проектами](docs/knowledge-base/work-dropbox.md). Для этих действий не запрашивай у владельца ключи, пароли, токены или временные ссылки. Не открывай форму «Ключ Take» и не меняй настройки Railway.
+
+- Читай и сохраняй редактируемый комплект `/Приложения/Take/Mark/Исходники/Take-YYYY-MM-DD.json`. Мастера и материалы выпуска ищи в `/Приложения/Take/Mark/Готовые результаты/<выпуск>/`. Проверь также версии в папке выпуска. Чужие изменения не затирай.
+- Для просмотра скачай комплект через Dropbox и выбери «Открыть комплект» в Studio. Кнопка «Сохранить» скачивает файл. Загрузи его обратно через Dropbox и проверь повторным чтением.
+- Если Dropbox недоступен, сообщи, какое подключение нужно восстановить. Не проси секреты. Не выдавай сохранение файла за запись в базу. Личные файлы не коммить, ничего не публикуй.
+
+## Take video generation requests
 
 For a new talking-jar video, use the deployed `/v1/videos` API with the existing `TAKE_ACCESS_TOKEN` from the authorized connection. Pass the photo or its temporary Dropbox URL, speech, optional prompt and approved budget in the request. Keep the token and temporary URL out of commits and logs.
 
