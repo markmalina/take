@@ -1,5 +1,7 @@
 # Персональная студия Take
 
+Для передачи проекта между Work используйте [файл проекта в Dropbox](work-dropbox.md). Для открытия скачанного комплекта и экспорта через «Сохранить» ключ Take не нужен.
+
 Связанные задачи [11](https://github.com/markmalina/take/issues/11), [12](https://github.com/markmalina/take/issues/12), [13](https://github.com/markmalina/take/issues/13), [14](https://github.com/markmalina/take/issues/14), [15](https://github.com/markmalina/take/issues/15). См. [порядок производства](video-production-workflow.md).
 
 [Подключение закрытых источников, расписание и личные согласования через Telegram](private-sources.md)

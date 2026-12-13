@@ -1,5 +1,7 @@
 # TAKE
 
+**Для ChatGPT Work** · [Как сохранить, открыть и продолжить проект через Dropbox без ключа Take](docs/knowledge-base/work-dropbox.md)
+
 [Private studio, offline collection and spending controls](docs/knowledge-base/studio.md) · Open `/studio`.
 
 [Private sources and Telegram reviews](docs/knowledge-base/private-sources.md) · Open `/studio#sources`.
