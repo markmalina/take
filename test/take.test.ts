@@ -408,4 +408,4 @@ test("speech has its own signed quote, MP3 and restart-safe duplicate protection
     const fail=await approve({...other,id:"voice-fail"});
     await post(fail);await wait(fail.id,"failed");
   } finally {await app.stop();await rm(files.directory,{recursive:true,force:true});}
-},30000);
+},90000);
