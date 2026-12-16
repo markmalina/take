@@ -28,6 +28,10 @@ The image includes a DejaVu Sans subset for Latin and Cyrillic titles. Set `TAKE
 - `TAKE_PILOT_ID` — a stable run ID. Keep it across restarts so the provider can deduplicate submissions.
 - `TAKE_VIDEO_MODEL` — optional `wan-2.2-i2v-fast` fallback. The default is Seedance 1.0 Pro Fast.
 
+## Speech without video
+
+[MixMedia speech API and command-line client](docs/knowledge-base/speech.md). Quote Russian text, submit one owner-authorized take, check its status and download the MP3. The MixMedia key stays on the server. Check `speechReady` separately from video readiness.
+
 ## HTTP API
 
 `GET /healthz` reports readiness. The following routes require `Authorization: Bearer <TAKE_ACCESS_TOKEN>`.
