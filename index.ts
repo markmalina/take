@@ -1,3 +1,4 @@
+import {speech} from "./speech";
 import {connections} from "./connections";
 import {permits,terms} from "./spending";
 import {studio} from "./studio";
@@ -274,6 +275,8 @@ const maxImageBytes = 8_000_000;
 const byId = jobs.query<VideoJob, [string]>("SELECT * FROM jobs WHERE id = ?");
 const activeJob = jobs.query<VideoJob, []>("SELECT * FROM jobs WHERE status IN ('queued', 'submitting', 'running')");
 const guard = permits(jobs,env.TAKE_OWNER_PUBLIC_KEY);
+const speechApi = speech({db:jobs, guard, ready:videoReady, mix, ffmpeg:ffmpeg.path, trustedUrl,
+  publicKey:env.TAKE_OWNER_PUBLIC_KEY, account:env.MIXMEDIA_KEY_ALIAS || "mixmedia-main"});
 const history = createHistory(jobs, jobsDirectory, ffmpeg.path, output, env);
 history.importPilot(state);
 const studioRoute = studio(jobs,history.dropbox);
@@ -517,7 +520,7 @@ Bun.serve({ port: Number(env.PORT || 8080), hostname: "0.0.0.0",
   const sourcesResponse=await privateSources.route(req,url,authorized(req));
   if(sourcesResponse)return sourcesResponse;
   if (path === dropboxCallbackPath && req.method === "GET") return history.dropbox.finishOAuth(url, history.resume);
-  if (path === "/healthz") return Response.json({ ready, mixConfigured: Boolean(key), ffmpegReady, videoJobs: true });
+  if (path === "/healthz") return Response.json({ ready, mixConfigured: Boolean(key), ffmpegReady, videoJobs: true, speechJobs:true, speechReady:speechApi.enabled && accessToken.length>=32 });
   if (path === "/studio" && req.method==="GET") return new Response(Bun.file("studio.html"), {headers:{
     "Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer",
     "Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action https://github.com"
@@ -549,6 +552,7 @@ Bun.serve({ port: Number(env.PORT || 8080), hostname: "0.0.0.0",
     return deliverable();
   }
   if (!authorized(req)) return new Response("Unauthorized", { status: 401 });
+  if(path==="/v1/speech" || path.startsWith("/v1/speech/")) return speechApi.route(req,url);
   if(path.startsWith("/v1/studio/")) return studioRoute(req,url);
   if (path === "/v1/integrations/dropbox/connect" && req.method === "POST") return history.dropbox.startOAuth();
   if (path === "/v1/video-quote" && req.method === "GET") {

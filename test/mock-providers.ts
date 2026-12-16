@@ -15,6 +15,15 @@ globalThis.fetch = Object.assign(async (input: Parameters<typeof fetch>[0], init
   if (url.hostname === "127.0.0.1") return realFetch(input, init);
   const headers = new Headers(init?.headers);
   if (url.hostname === "api.mixmedia.tech" && url.pathname === "/v1/pricing/calculate") {
+    const model = url.searchParams.get("model");
+    if (model === "minimax-speech-2.8-hd" || model === "elevenlabs-v4") {
+      const version = url.searchParams.get("version") ?? undefined;
+      const chars = Number(url.searchParams.get("chars"));
+      track("speech-quote",url.search);
+      const rate = version === "v4" ? 84 : version === "v4-turbo" ? 42 : 130;
+      return Response.json({ok:true, currency:"USD", model, unit:"1000_chars", params:{chars,version},
+        price_usd:Math.ceil(chars*rate/1000)/1000, price_rub:1.63});
+    }
     track("quote");
     return Response.json({ ok: true, currency: "USD", model: "grok-imagine-1.5-lite", output_seconds: 3, price_usd: 0.078 });
   }
@@ -24,12 +33,27 @@ globalThis.fetch = Object.assign(async (input: Parameters<typeof fetch>[0], init
       return ok({ url: "https://mixmedia.tech/fixture.png", costUsd: "0.013" });
     }
     if (url.pathname.endsWith("/jobs/createTask")) {
+      const key = headers.get("idempotency-key");
+      if(key?.startsWith("take-speech-")) {
+        const payload = JSON.parse(String(init?.body));
+        track("speech-submit",{key,...payload});
+        if(key.endsWith("-lost")) throw Error("connection lost after submit");
+        return ok({taskId:key});
+      }
       track("submit", JSON.parse(String(init?.body)));
       return ok({ taskId: "fixture-task" });
     }
     if (url.pathname.endsWith("/jobs/recordInfo")) {
+      const task=url.searchParams.get("taskId");
+      if(task?.startsWith("take-speech-")){
+        track("speech-poll",task);
+        if(task.endsWith("-fail")) return ok({state:"fail"});
+        const file=task.endsWith("-bad")?"https://example.invalid/bad":"https://mixmedia.tech/sample.mp3";
+        return ok({state:"success",costUsd:"0.018",resultJson:JSON.stringify({resultUrls:[file]})});
+      }
       return ok({ state: "success", costUsd: "0.091", resultJson: { resultUrls: ["https://mixmedia.tech/fixture.mp4"] } });
     }
+    if (url.pathname === "/sample.mp3") return new Response(Bun.file(Bun.env.TAKE_TEST_AUDIO!+".mp3"));
     if (url.pathname === "/fixture.mp4") return new Response(Bun.file(Bun.env.TAKE_TEST_VIDEO!));
   }
   if (url.hostname === "api.dropboxapi.com" && url.pathname === "/oauth2/token") {

@@ -34,14 +34,14 @@ async function fixture() {
 }
 
 async function boot(files: Awaited<ReturnType<typeof fixture>>,
-  options: { dropbox?: boolean; failDelivery?: boolean; appFolder?: string; displayFolder?: string; workspace?: string; oauth?: boolean } = {}) {
+  options: { noOwner?:boolean; dropbox?: boolean; failDelivery?: boolean; appFolder?: string; displayFolder?: string; workspace?: string; oauth?: boolean } = {}) {
   const reserve = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch() { return new Response(); } });
   const port = reserve.port;
   reserve.stop(true);
   const process = Bun.spawn([Bun.argv[0], "run", "--preload", "./test/mock-providers.ts",
     Bun.env.TAKE_TEST_BUNDLE === "1" ? "dist/index.js" : "index.ts"], {
     stdout: "ignore", stderr: "pipe", env: { ...Bun.env,
-      TAKE_OWNER_PUBLIC_KEY: publicKey, PORT: String(port), TAKE_ACCESS_TOKEN: token, TAKE_DATA_DIR: files.data, MIXMEDIA_API_KEY: "test-only",
+      TAKE_OWNER_PUBLIC_KEY: options.noOwner ? "" : publicKey, PORT: String(port), TAKE_ACCESS_TOKEN: token, TAKE_DATA_DIR: files.data, MIXMEDIA_API_KEY: "test-only",
       DROPBOX_APP_KEY: options.dropbox || options.oauth ? "test-app" : "", DROPBOX_APP_SECRET: options.dropbox ? "test-secret" : "",
       DROPBOX_REFRESH_TOKEN: options.dropbox ? "test-refresh" : "", DROPBOX_NAMESPACE_ID: "",
       TAKE_DROPBOX_APP_FOLDER: options.appFolder ?? "",
@@ -66,7 +66,7 @@ async function boot(files: Awaited<ReturnType<typeof fixture>>,
     }
     await Bun.sleep(25);
   }
-  return { process, call, stop: async () => { process.kill(); await process.exited; } };
+  return { process, call, origin:"http://127.0.0.1:"+port, stop: async () => { process.kill(); await process.exited; } };
 }
 
 const json = (method: string, payload: unknown) => ({
@@ -314,3 +314,98 @@ test("studio stays private, limits metadata and refuses stale versions after res
     expect(await files.calls()).toHaveLength(0);
   }finally{await app.stop();await rm(files.directory,{recursive:true,force:true})}
 });
+
+test("speech has its own signed quote, MP3 and restart-safe duplicate protection", async () => {
+  const files=await fixture();
+  const mp3=files.audio+".mp3";
+  expect(Bun.spawnSync([ffmpeg.path,"-v","error","-i",files.audio,"-c:a","libmp3lame",mp3]).exitCode).toBe(0);
+  let app=await boot(files,{noOwner:true});
+  const path="/v1/speech";
+  const request={id:"voice-sample",model:"minimax-speech-2.8-hd",voice:"Russian_PessimisticGirl",text:"я".repeat(134)};
+  const post=(body:object, suffix="")=>app.call(path+suffix,json("POST",body));
+  const quote=async(body:object)=>await (await post(body,"/quote")).json();
+  const approve=async(body:any,changes={})=>{
+    const q=await quote(body);
+    const document=JSON.stringify({...q.terms,film:"test",scene:"1",grant:body.id,expires:Date.now()+60000,
+      scriptSha256:"a".repeat(64),animaticSha256:"b".repeat(64),storyboardSha256:"c".repeat(64),
+      releaseToProvider:true,...changes});
+    return {...body,capMicros:q.quoteMicros,permit:JSON.stringify({document,
+      signature:sign(null,Buffer.from(document),owner.privateKey).toString("base64")})};
+  };
+  const wait=async(id:string,expected:string)=>{
+    for(let i=0;i<80;i++){
+      const row=await (await app.call(path+"/"+id)).json();
+      if(row.status===expected || row.error===expected)return row;
+      await Bun.sleep(30);
+    }
+    throw Error("speech status timeout "+expected);
+  };
+  try {
+    expect((await app.call(path,json("POST",request),false)).status).toBe(401);
+    expect((await app.call(path+"/quote",json("POST",request),false)).status).toBe(401);
+    expect((await quote(request))).toMatchObject({chars:134,enabled:false,quoteMicros:18000});
+    expect((await post(await approve(request))).status).toBe(503);
+    await app.stop(); app=await boot(files);
+    expect((await (await app.call(path+"/models")).json()).enabled).toBe(true);
+    const other={...request,id:"other-voice",model:"elevenlabs-v4",voice:"Sarah"};
+    expect(await quote(other)).toMatchObject({quoteUsd:0.012,enabled:true});
+    expect(await quote({...other,version:"v4-turbo"})).toMatchObject({quoteUsd:0.006});
+    for(const delta of [{speed:3},{text:" "},{id:"bad"},{voice:"Sarah"},{text:"hey",callback:"invalid"}])
+      expect((await post({...request,...delta},"/quote")).status).toBe(400);
+    const order=await approve(request);
+    for(const delta of [{permit:null},{text:"другой текст"},{speed:0.9},{emotion:"happy"},{voice:"Russian_BrightHeroine"}])
+      expect((await post({...order,...delta})).status).toBe(403);
+    expect((await post(await approve(request,{expires:1}))).status).toBe(403);
+    expect((await post(await approve(request,{quoteMicros:17000}))).status).toBe(409);
+    expect((await files.calls()).some(c=>c.kind==="speech-submit")).toBe(false);
+    const responses=await Promise.all([post(order),post(order)]);
+    expect(responses.map(r=>r.status)).toContain(202);
+    const row=await wait(request.id,"complete");
+    expect(row).toMatchObject({costUsd:0.018,quoteUsd:0.018,result:path+"/"+request.id+"/result"});
+    expect((await app.call(row.result,{},false)).status).toBe(401);
+    expect((await post({...order,text:"Подмена"})).status).toBe(409);
+    expect((await post(await approve(other,{grant:order.id}))).status).toBe(409);
+    const trace=await files.calls();
+    expect(trace.filter(c=>c.kind==="speech-submit").map(c=>c.detail)).toEqual([
+      {key:"take-speech-"+order.id,model:request.model,input:{text:request.text,voice:request.voice,emotion:"calm",speed:1}}
+    ]);
+    expect(trace.filter(c=>c.kind==="speech-quote").every(c=>!c.detail.includes("text"))).toBe(true);
+    expect(trace.some(c=>["photo","submit"].includes(c.kind))).toBe(false);
+    const lost=await approve({...other,id:"voice-lost"});
+    await post(lost); await wait(lost.id,"submission_unknown");
+    const broken=await approve({...other,id:"voice-bad"});
+    await post(broken);await wait(broken.id,"result_pending");
+    expect((await app.call(path+"/voice-bad/result")).status).toBe(409);
+    await app.stop();
+    const db=new Database(files.data+"/video-jobs/jobs.sqlite");
+    db.run("UPDATE speech_jobs SET status='submitting' WHERE id='voice-lost'");
+    db.run("UPDATE speech_jobs SET task='take-speech-recovered' WHERE id='voice-bad'");
+    db.close();
+    app=await boot(files);
+    expect((await (await post(lost)).json()).status).toBe("submission_unknown");
+    await wait(broken.id,"complete");
+    expect((await (await post(order)).json()).status).toBe("complete");
+    expect((await files.calls()).filter(c=>c.kind==="speech-submit")).toHaveLength(3);
+    const result=await app.call(row.result);
+    expect(result.headers.get("content-type")).toBe("audio/mpeg");
+    expect(Buffer.from(await result.arrayBuffer()).equals(Buffer.from(await Bun.file(mp3).arrayBuffer()))).toBe(true);
+    const cli=async(...args:string[])=>{
+      const proc=Bun.spawn([Bun.argv[0],"tools/speech.ts",...args],{env:{...Bun.env,
+        TAKE_URL:app.origin,TAKE_ACCESS_TOKEN:token},stderr:"pipe",stdout:"pipe"});
+      const out=await new Response(proc.stdout).text();
+      if(await proc.exited)throw Error(await new Response(proc.stderr).text());
+      return JSON.parse(out);
+    };
+    const input=files.directory+"/speech.json", envelope=files.directory+"/permit.json";
+    const copy=files.directory+"/download.mp3";
+    await writeFile(input,JSON.stringify(other));
+    expect((await cli("quote",input)).quoteMicros).toBe(12000);
+    await writeFile(envelope,(await approve(other)).permit);
+    expect((await cli("submit",input,"--permit",envelope)).id).toBe(other.id);
+    await wait(other.id,"complete");
+    expect((await cli("download",other.id,copy)).bytes).toBe(Bun.file(mp3).size);
+    expect((await cli("status",other.id)).status).toBe("complete");
+    const fail=await approve({...other,id:"voice-fail"});
+    await post(fail);await wait(fail.id,"failed");
+  } finally {await app.stop();await rm(files.directory,{recursive:true,force:true});}
+},90000);
