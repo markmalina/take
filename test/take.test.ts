@@ -34,14 +34,14 @@ async function fixture() {
 }
 
 async function boot(files: Awaited<ReturnType<typeof fixture>>,
-  options: { noOwner?:boolean; dropbox?: boolean; failDelivery?: boolean; appFolder?: string; displayFolder?: string; workspace?: string; oauth?: boolean } = {}) {
+  options: { relay?:string; noOwner?:boolean; dropbox?: boolean; failDelivery?: boolean; appFolder?: string; displayFolder?: string; workspace?: string; oauth?: boolean } = {}) {
   const reserve = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch() { return new Response(); } });
   const port = reserve.port;
   reserve.stop(true);
   const process = Bun.spawn([Bun.argv[0], "run", "--preload", "./test/mock-providers.ts",
     Bun.env.TAKE_TEST_BUNDLE === "1" ? "dist/index.js" : "index.ts"], {
     stdout: "ignore", stderr: "pipe", env: { ...Bun.env,
-      TAKE_OWNER_PUBLIC_KEY: options.noOwner ? "" : publicKey, PORT: String(port), TAKE_ACCESS_TOKEN: token, TAKE_DATA_DIR: files.data, MIXMEDIA_API_KEY: "test-only",
+      TAKE_WORK_VERIFIER: options.relay ?? "", TAKE_OWNER_PUBLIC_KEY: options.noOwner ? "" : publicKey, PORT: String(port), TAKE_ACCESS_TOKEN: token, TAKE_DATA_DIR: files.data, MIXMEDIA_API_KEY: "test-only",
       DROPBOX_APP_KEY: options.dropbox || options.oauth ? "test-app" : "", DROPBOX_APP_SECRET: options.dropbox ? "test-secret" : "",
       DROPBOX_REFRESH_TOKEN: options.dropbox ? "test-refresh" : "", DROPBOX_NAMESPACE_ID: "",
       TAKE_DROPBOX_APP_FOLDER: options.appFolder ?? "",
@@ -408,4 +408,71 @@ test("speech has its own signed quote, MP3 and restart-safe duplicate protection
     const fail=await approve({...other,id:"voice-fail"});
     await post(fail);await wait(fail.id,"failed");
   } finally {await app.stop();await rm(files.directory,{recursive:true,force:true});}
+},90000);
+
+test("Work and Gate decisions bind one job, exact terms, recipient, time and immutable media",async()=>{
+  const files=await fixture();
+  Bun.spawnSync([ffmpeg.path,"-v","error","-i",files.audio,"-c:a","libmp3lame",files.audio+".mp3"]);
+  const keys=generateKeyPairSync("ed25519");
+  const der=keys.publicKey.export({format:"der",type:"spki"}).toString("base64url");
+  const relay=der+"."+(Date.now()+3600000);
+  let app=await boot(files,{relay,noOwner:true});
+  const path="/v1/confirmations";
+  const send=(data:any,privateKey=keys.privateKey)=>{
+    const body=JSON.stringify({at:Date.now(),...data});
+    const sig=sign(null,Buffer.from("take.confirm.v1\n"+body),privateKey).toString("base64url");
+    return app.call(path,{method:"POST",headers:{"X-Take-Signature":sig,"Content-Type":"application/json"},body},false);
+  };
+  const input={id:"voice-work",model:"minimax-speech-2.8-hd",voice:"Russian_PessimisticGirl",text:"я".repeat(134)};
+  const prepare=(input:any,kind="speech")=>send({op:"prepare",input,kind});
+  const decision=({code,digest,capMicros}:any,input:any)=>({op:"decide",channel:"work",decision:"approve",
+    code,digest,capMicros,attempts:1,releaseToProvider:true,input});
+  const status=async(code:string)=>await (await send({op:"status",code})).json();
+  const wait=async(code:string)=>{
+    for(let i=0;i<100;i++){const s=await status(code);if(s.status==="complete")return s;await Bun.sleep(35);}
+    throw Error("confirmation timed out");
+  };
+  try {
+    expect((await app.call(path,json("POST",{}))).status).toBe(401);
+    expect((await send({op:"prepare",input,kind:"speech"},owner.privateKey)).status).toBe(401);
+    expect((await send({op:"status",at:1})).status).toBe(403);
+    expect((await prepare({...input,text:"я".repeat(9999)})).status).toBe(400);
+    const q=await (await prepare(input)).json();
+    expect(q).toMatchObject({status:"pending",capMicros:18000});
+    expect((await (await prepare(input)).json()).code).toBe(q.code);
+    expect((await prepare({...input,text:"подмена"})).status).toBe(409);
+    const order=decision(q,input);
+    for(const delta of [{input:{...input,text:"отказ"}},{capMicros:19000},{digest:"oops"},{attempts:2},{releaseToProvider:false}]){
+      expect((await send({...order,...delta})).status).toBe(409);
+    }
+    const feed={account:"RU",dialog:"saved_messages",messages:[{kind:"owned",telegram_message_id:371,
+      text:"Подтверждаю "+q.code+" $0.018000",telegram_saved_at:new Date().toISOString(),text_truncated:false}]};
+    for(const delta of [{kind:"saved_copy"},{text_truncated:true},{text:"Да"},{telegram_saved_at:"2020-01-01T10:00:00Z"}]){
+      expect((await send({...order,channel:"telegram",feed:{...feed,messages:[{...feed.messages[0],...delta}]}})).status).toBe(403);
+    }
+    expect((await files.calls()).every(c=>c.kind==="speech-quote")).toBe(true);
+    const race=await Promise.all([send(order),send({...order,channel:"telegram",feed})]);
+    expect(race.filter(r=>r.status===202)).toHaveLength(1);
+    expect((await wait(q.code)).costUsd).toBe(0.018);
+    expect((await send({op:"result",code:q.code})).headers.get("content-type")).toBe("audio/mpeg");
+    await app.stop(); app=await boot(files,{relay,noOwner:true});
+    expect((await send(order)).status).toBe(409);
+    expect((await status(q.code)).status).toBe("complete");
+    const declined={...input,id:"voice-declined"};
+    const d=await (await prepare(declined)).json();
+    expect((await send({...decision(d,declined),decision:"reject"})).status).toBe(200);
+    expect((await send(decision(d,declined))).status).toBe(409);
+    const video={id:"video-work",photo:Buffer.from(png).toString("base64"),speech:"Привет!",prompt:""};
+    const v=await (await prepare(video,"video")).json();
+    expect(v.capMicros).toBe(91000);
+    expect((await send(decision(v,{...video,speech:"Иное"}))).status).toBe(409);
+    const reply={...feed,messages:[{...feed.messages[0],telegram_message_id:372,telegram_saved_at:new Date().toISOString(),
+      text:"Подтверждаю "+v.code+" $0.091000"}]};
+    expect((await send({...decision(v,video),channel:"telegram",feed:reply})).status).toBe(202);
+    expect((await wait(v.code)).status).toBe("complete");
+    expect((await files.calls()).filter(c=>c.kind==="speech-submit")).toHaveLength(1);
+    expect((await files.calls()).filter(c=>c.kind==="submit")).toHaveLength(1);
+    await app.stop();app=await boot(files,{noOwner:true,relay:der+".1"});
+    expect((await send({op:"status",code:q.code})).status).toBe(401);
+  }finally{await app.stop();await rm(files.directory,{recursive:true,force:true});}
 },90000);

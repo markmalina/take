@@ -1,3 +1,4 @@
+import {approvals} from "./approvals";
 import {speech} from "./speech";
 import {connections} from "./connections";
 import {permits,terms} from "./spending";
@@ -277,6 +278,8 @@ const activeJob = jobs.query<VideoJob, []>("SELECT * FROM jobs WHERE status IN (
 const guard = permits(jobs,env.TAKE_OWNER_PUBLIC_KEY);
 const speechApi = speech({db:jobs, guard, ready:videoReady, mix, ffmpeg:ffmpeg.path, trustedUrl,
   publicKey:env.TAKE_OWNER_PUBLIC_KEY, account:env.MIXMEDIA_KEY_ALIAS || "mixmedia-main"});
+const relay=approvals({db:jobs,account:env.MIXMEDIA_KEY_ALIAS || "mixmedia-main",key:env.TAKE_WORK_VERIFIER,
+  ready:videoReady && accessToken.length>=32, videoQuote:quoteVideo,video:requestVideo,speech:speechApi.route,videoRead:readVideo});
 const history = createHistory(jobs, jobsDirectory, ffmpeg.path, output, env);
 history.importPilot(state);
 const studioRoute = studio(jobs,history.dropbox);
@@ -287,6 +290,16 @@ if(accessToken.length>=32){
   void refreshSources();
 }
 
+function readVideo(id:string,file:boolean){
+    const job = byId.get(id);
+    if (!job) return Response.json({ error: "video_not_found" }, { status: 404 });
+    if (!file) return Response.json(videoStatus(job));
+    if (job.status !== "complete") return Response.json(videoStatus(job), { status: 409 });
+    return new Response(Bun.file(`${jobsDirectory}/${job.id}.mp4`), { headers: {
+      "Content-Type": "video/mp4", "Content-Disposition": `attachment; filename="take-${job.id}.mp4"`,
+      "Cache-Control": "private, no-store",
+    } });
+}
 function videoStatus(job: VideoJob) {
   return { id: job.id, status: job.status, model: jobVideoModel, duration,
     maxUsd: job.budget, quotedUsd: job.quote, costUsd: job.cost, error: job.error };
@@ -439,7 +452,7 @@ async function runVideoJob(job: VideoJob) {
   }
 }
 
-async function requestVideo(req: Request) {
+async function requestVideo(req: Request, delegated?: Parameters<typeof guard.reserve>[1]) {
   const multipart = req.headers.get("content-type")?.startsWith("multipart/form-data");
   const form = multipart ? await req.formData().catch(() => null) : null;
   const body = (form ? Object.fromEntries(form) : await req.json().catch(() => null)) as Record<string, unknown> | null;
@@ -486,7 +499,9 @@ async function requestVideo(req: Request) {
       Response.json({ error: "video_id_conflict" }, { status: 409 });
   }
   // External URLs can change after approval. Sign the actual uploaded bytes.
-  const permit = bytes && guard.read(body?.permit,terms(id,hash,env.MIXMEDIA_KEY_ALIAS || "mixmedia-main",budget*1e6));
+  const expected=terms(id,hash,env.MIXMEDIA_KEY_ALIAS || "mixmedia-main",budget*1e6);
+  if(delegated && !guard.matches(delegated,expected)) return Response.json({error:"terms_changed"},{status:409});
+  const permit = bytes && (delegated ?? guard.read(body?.permit,expected));
   if(!permit) return Response.json({error:"signed_spend_permit_required",requestHash:hash},{status:403});
   if (history.exists(id)) return Response.json({ error: "video_id_conflict" }, { status: 409 });
   if (sourcePath && !history.dropbox.configured) return Response.json({ error: "dropbox_not_configured" }, { status: 503 });
@@ -520,7 +535,15 @@ Bun.serve({ port: Number(env.PORT || 8080), hostname: "0.0.0.0",
   const sourcesResponse=await privateSources.route(req,url,authorized(req));
   if(sourcesResponse)return sourcesResponse;
   if (path === dropboxCallbackPath && req.method === "GET") return history.dropbox.finishOAuth(url, history.resume);
-  if (path === "/healthz") return Response.json({ ready, mixConfigured: Boolean(key), ffmpegReady, videoJobs: true, speechJobs:true, speechReady:speechApi.enabled && accessToken.length>=32 });
+  if (path === "/v1/confirmations") {
+    server.timeout(req,60);
+    try {
+      const result=await relay.route(req);
+      result.headers.set("Cache-Control","private, no-store");
+      return result;
+    } catch {return Response.json({error:"check_status_before_retry"},{status:503});}
+  }
+  if (path === "/healthz") return Response.json({ ready, mixConfigured: Boolean(key), ffmpegReady, videoJobs: true, speechJobs:true, speechReady:(speechApi.enabled && accessToken.length>=32)||relay.enabled(),workApprovals:relay.enabled() });
   if (path === "/studio" && req.method==="GET") return new Response(Bun.file("studio.html"), {headers:{
     "Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer",
     "Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action https://github.com"
@@ -573,14 +596,7 @@ Bun.serve({ port: Number(env.PORT || 8080), hostname: "0.0.0.0",
   if (path === "/v1/videos" && req.method === "POST") return requestVideo(req);
   const videoRoute = /^\/v1\/videos\/([^/]+)(\/result)?$/.exec(path);
   if (videoRoute && safeJobId.test(videoRoute[1]) && req.method === "GET") {
-    const job = byId.get(videoRoute[1]);
-    if (!job) return Response.json({ error: "video_not_found" }, { status: 404 });
-    if (!videoRoute[2]) return Response.json(videoStatus(job));
-    if (job.status !== "complete") return Response.json(videoStatus(job), { status: 409 });
-    return new Response(Bun.file(`${jobsDirectory}/${job.id}.mp4`), { headers: {
-      "Content-Type": "video/mp4", "Content-Disposition": `attachment; filename="take-${job.id}.mp4"`,
-      "Cache-Control": "private, no-store",
-    } });
+    return readVideo(videoRoute[1],!!videoRoute[2]);
   }
   if (path === "/v1/pilot" && req.method === "GET") return Response.json(status());
   if (path === "/v1/pilot" && req.method === "POST") {
