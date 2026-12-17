@@ -1,7 +1,7 @@
 import { createPublicKey, verify } from "node:crypto";
 import type { Database } from "bun:sqlite";
 
-// Only the owner holds the offline signing key. A bearer, job budget, or
+// Offline owner permits are separate from signed Work confirmations. A bearer, job budget, or
 // approval in the editor cannot issue a permit. One scene per grant.
 export const terms = (job: string, requestHash: string, account: string, cap: number) => ({
   action: "take.spend.v1",
@@ -100,5 +100,11 @@ export function permits(db: Database, publicKey?: string) {
     ]);
     if (result.changes !== 1) throw Error("permit_consumed");
   }
-  return { read, reserve, advance };
+  function matches(p: NonNullable<ReturnType<typeof read>>, expected: ReturnType<typeof terms> | ReturnType<typeof speechTerms>) {
+    const d = JSON.parse(p.document);
+    return d.grant === p.id && d.expires > Date.now() && d.releaseToProvider === true &&
+      Object.entries(expected).every(([k,v])=>d[k]===v) && d.capMicros<=100000 &&
+      d.quoteMicros + d.uploadLimitMicros <= d.capMicros;
+  }
+  return { read, reserve, advance, matches };
 }

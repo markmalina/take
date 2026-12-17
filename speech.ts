@@ -45,7 +45,7 @@ const range = (n: unknown, min: number, max: number) =>
   typeof n === "number" && Number.isFinite(n) && n >= min && n <= max;
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 
-function parseRequest(data: any) {
+export function parseRequest(data: any) {
   if (
     !data ||
     typeof data.id !== "string" ||
@@ -102,7 +102,7 @@ function parseRequest(data: any) {
 }
 type Order = NonNullable<ReturnType<typeof parseRequest>>;
 
-async function quote({ model, input, chars }: Order) {
+export async function quote({ model, input, chars }: Order) {
   const params = new URLSearchParams({ model, chars: String(chars) });
   if (input.version) params.set("version", input.version);
   const res = await fetch("https://api.mixmedia.tech/v1/pricing/calculate?" + params, {
@@ -304,7 +304,7 @@ export function speech({ db, guard, account, publicKey, ready, mix, ffmpeg, trus
       .all())
       void poll(row.id, row.task);
 
-  async function route(req: Request, url: URL) {
+  async function route(req: Request, url: URL, delegated?: Parameters<typeof guard.reserve>[1]) {
     const p = url.pathname;
     if (p === path + "/models" && req.method === "GET") return json({ models: catalog, enabled, maxMicros });
     if ((p === path || p === path + "/quote") && req.method === "POST") {
@@ -344,9 +344,11 @@ export function speech({ db, guard, account, publicKey, ready, mix, ffmpeg, trus
           terms: { ...speechTerms(o, account, q.quoteMicros), quoteMicros: q.quoteMicros },
         });
       }
-      if (!enabled) return error(canSign ? "speech_not_ready" : "owner_key_required", 503);
+      if (!ready || (!enabled && !delegated)) return error(canSign ? "speech_not_ready" : "owner_key_required", 503);
       if (!Number.isSafeInteger(cap) || cap <= 0 || cap > maxMicros) return error("invalid_cap", 400);
-      const permit = guard.read(body.permit, speechTerms(o, account, cap));
+      const expected = speechTerms(o,account,cap);
+      const permit = delegated ?? guard.read(body.permit, expected);
+      if (delegated && !guard.matches(delegated,expected)) return error("terms_changed",409);
       if (!permit) return error("signed_spend_permit_required", 403);
       const q = await quote(o).catch(() => null);
       if (!q) return error("quote_unavailable", 503);
