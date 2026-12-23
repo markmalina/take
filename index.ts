@@ -544,6 +544,14 @@ Bun.serve({ port: Number(env.PORT || 8080), hostname: "0.0.0.0",
     } catch {return Response.json({error:"check_status_before_retry"},{status:503});}
   }
   if (path === "/healthz") return Response.json({ ready, mixConfigured: Boolean(key), ffmpegReady, videoJobs: true, speechJobs:true, speechReady:(speechApi.enabled && accessToken.length>=32)||relay.enabled(),workApprovals:relay.enabled() });
+  if (path === "/duet" && req.method === "GET") {
+    return new Response(Bun.file("duet.html"), { headers: {
+      "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store",
+      "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
+      "Permissions-Policy": "camera=(self), microphone=(self)",
+      "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob: data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    }});
+  }
   if (path === "/studio" && req.method==="GET") return new Response(Bun.file("studio.html"), {headers:{
     "Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer",
     "Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action https://github.com"

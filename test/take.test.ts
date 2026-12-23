@@ -476,3 +476,34 @@ test("Work and Gate decisions bind one job, exact terms, recipient, time and imm
     expect((await send({op:"status",code:q.code})).status).toBe(401);
   }finally{await app.stop();await rm(files.directory,{recursive:true,force:true});}
 },90000);
+
+test("duet is local, accepts private scene files and waits for a complete turn",async()=>{
+  const files=await fixture(),app=await boot(files);
+  try{
+    const studio=await (await app.call("/studio",{},false)).text();
+    expect(studio).toContain('href="/duet"');
+    const page=await app.call("/duet",{},false);
+    expect(page.status).toBe(200);
+    expect(page.headers.get("content-security-policy")).toContain("connect-src 'none'");
+    expect(page.headers.get("permissions-policy")).toContain("camera=(self), microphone=(self)");
+    const html=await page.text();
+    const source=html.split("<script>")[1].split("</script>")[0];
+    const stub={textContent:"null",addEventListener(){}};
+    const {parseScene,detect}=new Function("document","window",source+"\nreturn {parseScene,detect}")(
+      {getElementById:()=>stub,addEventListener(){}},stub);
+    const scenes=["alpha","beta","gamma"].map(text=>({text}));
+    expect(parseScene({stories:[{scenes}]}).scenes[1].speaker).toBe("actor");
+    expect(()=>parseScene({scenes:scenes.slice(1)})).toThrow();
+    expect(()=>parseScene({scenes:[{...scenes[0],duetAudio:"https://example.org/a"},...scenes.slice(1)]})).toThrow();
+    const state={};
+    for(const t of [0,700,4000])expect(detect(state,t,0,.02,850)).toBe(false);
+    expect(detect(state,4100,.1,.02,850)).toBe(false);
+    expect(detect(state,5800,0,.02,850)).toBe(false);
+    for(const t of [6200,6280,6360,6430])expect(detect(state,t,.1,.02,850)).toBe(false);
+    expect(state.onset).toBe(6200);
+    expect(detect(state,7170,0,.02,850)).toBe(false);
+    expect(detect(state,7280,0,.02,850)).toBe(true);
+    expect(detect(state,9000,0,.02,0)).toBe(false);
+    expect(await files.calls()).toHaveLength(0);
+  }finally{await app.stop();await rm(files.directory,{recursive:true,force:true})}
+});

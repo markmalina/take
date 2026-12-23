@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101616">
+<title>TAKE · Снять с Мурмалиной</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--leaf:#d8fd79;--muted:#a9b8b2;--line:#354443}
+body{margin:0;background:#101616;color:#f3f6ef;font:16px/1.45 system-ui,sans-serif}
+main{width:min(1020px,93%);margin:auto;padding:16px 0 64px}
+header,.row,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:20px}
+a{color:inherit;text-decoration:none}
+b.logo{font-size:23px;font-weight:950;letter-spacing:-1px}
+b.logo:before{content:'◩';color:var(--leaf);margin-right:8px}
+h1{font-size:clamp(23px,4vw,36px);line-height:1.13;letter-spacing:-.04em;margin:8px 0 14px}
+h2{font-size:21px;margin:12px 0}
+p,small,summary{color:var(--muted)}
+small,summary{font-size:14px}
+p{margin:10px 0}
+button,.button,select{border:1px solid var(--line);border-radius:13px;font:inherit;font-weight:600;background:#202c2b;color:inherit;padding:12px 15px;cursor:pointer;min-height:48px;max-width:100%}
+button:disabled{opacity:.42;cursor:default}
+.primary{color:#15200f;background:var(--leaf);border-color:transparent}
+#stop{background:#ffafa6;color:#280c09}
+.actions>*{flex:1}
+.layout{display:grid;grid-template-columns:minmax(265px,370px) minmax(0,1fr);gap:clamp(16px,4vw,46px)}
+.frame{background:linear-gradient(150deg,#273837,#182120);aspect-ratio:9/16;border-radius:22px;position:relative;overflow:hidden}
+video{width:100%;height:100%;object-fit:contain;display:block;background:#050707}
+#feed{position:absolute;inset:0}
+#guides{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;pointer-events:none}
+#guides div{display:flex;flex-direction:column;align-items:center;padding-top:51%;border-right:1px dashed #ffffff47;font-size:13px}
+#guides i{display:block;width:52%;height:auto;aspect-ratio:3/4;border:1.5px dashed #f4fff695;border-radius:48%;margin-bottom:10px}
+#guides div:first-child i{border-color:var(--leaf);background:#d8fd7907}
+#guides span,#clock{padding:5px 10px;background:#0d1414c7;border-radius:20px}
+#clock{position:absolute;top:15px;left:15px;font-variant-numeric:tabular-nums;font-size:14px}
+.frame.recording #clock:before{content:'● ';color:#ff8577}
+.kicker{font-size:12px;letter-spacing:.13em;color:var(--leaf);font-weight:750;text-transform:uppercase}
+.panel{padding:18px;border:1px solid var(--line);border-radius:18px;margin:12px 0;background:#182220}
+#cue{font-size:clamp(20px,3vw,28px);line-height:1.24;margin:8px 0;min-height:2.5em;overflow-wrap:anywhere}
+meter{width:100%;height:12px;accent-color:var(--leaf)}
+summary{cursor:pointer;padding:12px 0}
+li{padding:9px 5px;border-bottom:1px solid var(--line);white-space:pre-line;overflow-wrap:anywhere}
+li.active{color:var(--leaf)}
+ol{padding-left:24px}
+label{cursor:pointer}
+textarea,input[type=text]{width:100%;background:#101616;border:1px solid var(--line);color:white;padding:12px;border-radius:10px;font:inherit}
+input[type=file]{max-width:100%}
+#notice{color:#ffcf9c;white-space:pre-line}
+#review{max-height:46vh;border-radius:15px}
+[hidden]{display:none!important}
+#controls{margin-top:12px}
+#result button{margin:5px 0}
+@media(max-width:680px){
+ main{max-width:490px;padding-top:10px}
+ header{margin-bottom:12px}
+ .layout{display:flex;flex-direction:column;gap:6px}
+ .frame{height:min(29svh,290px);margin:auto;border-radius:15px}
+ .panel{padding:12px;margin:8px 0}
+ .live .frame{height:42svh}
+ body:not(.live) #guides span{font-size:11px;padding:4px}
+ body:not(.live) #clock{font-size:11px;top:8px;left:8px}
+ .live .frame.wide{width:100%;height:auto;aspect-ratio:16/9}
+ .live .frame.wide #guides div{padding-top:7%}
+ .live .frame.wide #guides i{width:40%}
+ .live .setup,.live header,.live #description,.live #title,.live details{display:none}
+ .live #controls{position:sticky;bottom:0;padding:6px 0;background:#101616}
+ button,select,.button{font-size:15px;padding:10px 12px}
+}
+</style>
+<main>
+<header><a href="/studio"><b class="logo">TAKE</b>　<span>Студия</span></a>
+<label class="button" for="file">Открыть сцену</label><input id="file" type="file" accept=".json,application/json" hidden></header>
+<div class="layout">
+<section>
+<div class="frame" id="frame">
+<video id="feed" autoplay playsinline muted hidden></video>
+<div id="guides"><div><i></i><span>Мурмалина</span></div><div><i></i><span>Вы</span></div></div>
+<span id="clock">9:16</span>
+</div>
+</section>
+<section>
+<div class="kicker">Снять с Мурмалиной</div>
+<h1 id="title">Диалог в одном кадре</h1>
+<div id="description">
+<p id="directions">Откройте JSON сцены TAKE или впишите реплики ниже. Для записи поставьте телефон вертикально. В кадре вы справа, слева оставьте место Мурмалине.</p>
+<small>Один наушник · неподвижная камера · без касаний</small>
+</div>
+<div class="panel" aria-live="polite">
+<div id="role" class="kicker">Репетиция</div>
+<div id="cue">Она подождёт, пока вы закончите фразу.</div>
+<small id="hint">Проверьте звук в наушнике перед началом.</small>
+<meter min="0" max="1" value="0" id="meter" aria-label="Громкость микрофона"></meter>
+</div>
+<div role="alert" id="notice"></div>
+<div class="setup" id="setup">
+<div class="row"><button id="listen">Проверить звук</button>
+<select aria-label="Камера" id="lens"><option value="user">Фронтальная</option><option value="environment">Основная</option></select></div>
+<p><small id="voiceInfo"></small></p>
+<div class="actions"><button id="practice">Репетиция</button><button class="primary" id="camera">Камера</button></div>
+</div>
+<div id="controls" hidden>
+<div class="actions"><button class="primary" id="start">Начать дубль</button>
+<button id="next" hidden>Я закончил</button><button id="stop">Закрыть</button></div>
+</div>
+<section id="result" hidden class="panel">
+<h2 id="summary">Дубль</h2>
+<video id="review" playsinline controls hidden></video>
+<p id="details"></p>
+<div class="row"><button id="save" class="primary">Скачать комплект</button><button id="raw">Исходник</button></div>
+<small>Сохраните комплект перед выходом. В нём исходное видео, реплики и время для монтажа. Персонаж добавляется на этапе обработки.</small>
+</section>
+<details id="script"><summary>Реплики и паузы</summary><ol id="lines"></ol>
+<label>Пауза после вашей речи <select id="gap"><option value="500">0,5 с</option><option value="850" selected>0,85 с</option><option value="1400">1,4 с</option><option value="0">Только по кнопке</option></select></label>
+</details>
+<details id="edit"><summary>Свой диалог</summary>
+<label>Одна строка — одна фраза. Начинает и заканчивает Мурмалина.
+<textarea id="input" rows="6" placeholder="Ну что, начнём?&#10;Я готов.&#10;Тогда поехали."></textarea></label>
+<button id="use">Применить с голосом устройства</button>
+</details>
+<details><summary>Как проходит съёмка</summary><p>Мурмалина слушает громкость и паузы. Она отвечает по тексту сцены. Если шум мешает, нажмите «Я закончил». На репетиции работает только микрофон. Камера нужна для дубля. Разметка видна только вам, изображение сохраняется без зеркального отражения.</p>
+<p>Смотрите на отметку на уровне глаз собеседницы рядом с вами. Записывайте в тихой комнате. Проверьте, что голос слышен только в наушнике, а индикатор реагирует на вашу речь. Сохраняйте каждый удачный дубль до следующей записи. Ссылка с диалогом содержит его текст, не пересылайте её посторонним.</p>
+<p>Комплект остаётся на устройстве до передачи владельцем. Страница не загружает записи на сервер и не запускает платную генерацию. При уходе со страницы дубль останавливается.</p></details>
+</section></div></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const say=(id,text)=>{$(id).textContent=text};
+const actor=i=>i%2===1;
+const nameOf=i=>actor(i)?"Вы":"Мурмалина";
+let scene, session, last;
+function parseScene(doc){
+  const story=doc.stories?.find(s=>s.duet)??doc.stories?.[0]??doc;
+  const rows=story.scenes;
+  if(!Array.isArray(rows)||rows.length<3||rows.length>31||rows.length%2===0)
+    throw Error("Нужны от 3 до 31 реплики по очереди. Начинает и заканчивает Мурмалина.");
+  const lines=rows.map(({speaker,text,visual,duetAudio},i)=>{
+    const role=actor(i)?"actor":"partner";
+    if((speaker&&speaker!==role)||typeof text!=="string"||!text.trim()||text.length>360)
+      throw Error("Проверьте порядок и текст реплики "+(i+1));
+    if(duetAudio&&(actor(i)||typeof duetAudio!=="string"||!/^data:audio\/(mpeg|wav|mp4|ogg);base64,[A-Za-z0-9+/]+=*$/.test(duetAudio)))
+      throw Error("Нужны встроенные аудиофайлы Мурмалины.");
+    return {speaker:role,text:text.trim(),visual:String(visual||"").slice(0,320),duetAudio:duetAudio||undefined};
+  });
+  const voiced=lines.some(l=>l.duetAudio);
+  if(voiced&&lines.some((l,i)=>!actor(i)&&!l.duetAudio))throw Error("В комплекте не хватает части озвучки.");
+  return {title:String(story.title||"Свой диалог").slice(0,160),scenes:lines,voiced};
+}
+function loadScene(doc){
+  if(session)return;
+  scene=parseScene(doc);
+  say("notice",""); say("title",scene.title);
+  say("directions","Телефон вертикально, вы справа. Смотрите туда, где будут глаза Мурмалины. Дождитесь её вопроса.");
+  $("input").value=scene.scenes.map(x=>x.text).join("\n");
+  $("lines").replaceChildren(...scene.scenes.map((x,i)=>{
+    const li=document.createElement("li");li.textContent=nameOf(i)+" · "+x.text+(x.visual?"\n"+x.visual:"");return li;
+  }));
+  say("voiceInfo",scene.voiced?"Озвучка из комплекта. В записи микрофона её нет, для монтажа сохраняются отдельные фразы.":"Пробный голос устройства. Для монтажа голос Мурмалины нужно добавить отдельно.");
+  $("edit").open=false; showLine(0); say("role","Первая реплика");
+}
+function showLine(i){
+  const line=scene.scenes[i];
+  say("role",nameOf(i)+" · "+(i+1)+" из "+scene.scenes.length);
+  say("cue",line.text);say("hint",line.visual||(actor(i)?"Говорите в своём темпе.":"Слушайте в наушнике."));
+  Array.from($("lines").children).forEach((el,k)=>el.classList.toggle("active",i===k));
+}
+$("file").onchange=async e=>{
+  const file=e.target.files[0];e.target.value="";
+  if(!file)return;
+  try{
+    if(file.size>12000000)throw Error("Размер комплекта превышает 12 МБ.");
+    loadScene(JSON.parse(await file.text()));
+  }catch(err){say("notice",err instanceof SyntaxError?"Проверьте формат JSON.":err.message)}
+};
+$("use").onclick=()=>{
+  try{loadScene({scenes:$("input").value.trim().split(/\n+/).map(text=>({text}))})}
+  catch(err){say("notice",err.message)}
+};
+function lock(active){
+  $("setup").hidden=active;$("controls").hidden=!active;$("start").hidden=true;$("next").hidden=true;
+  $("file").disabled=active;$("edit").hidden=active;$("gap").disabled=active;
+  document.body.classList.toggle("live",active);
+  $("result").hidden=active||!last;
+}
+function finish(s,message="",complete=false){
+  if(s!==session)return;
+  session=null;
+  clearInterval(s.tick);clearTimeout(s.wait);clearTimeout(s.guard);
+  if(s.utterance)window.speechSynthesis.cancel();
+  s.ctx?.close().catch(()=>{});
+  if(s.rec&&s.rec.state!=="inactive")s.rec.stop();
+  s.stream?.getTracks().forEach(t=>t.stop());
+  $("feed").srcObject=null;$("feed").hidden=true;$("meter").value=0;
+  $("frame").classList.remove("recording");say("clock","9:16");$("frame").classList.remove("wide");$("frame").style.removeProperty("aspect-ratio");
+  s.complete=complete;s.durationMs=elapsed(s);
+  lock(false);say("notice",message);say("role",s.mode==="listen"?"Проверка звука":"Съёмка");
+  say("cue",complete?(s.rec?"Дубль завершён":"Репетиция завершена"):"Готовы начать?");
+  say("hint",s.rec?"Проверьте запись и сохраните её на устройство.":"В наушнике должна звучать только Мурмалина.");
+}
+const elapsed=s=>Math.max(0,Math.round(performance.now()-s.epoch));
+function later(s,ms,callback){
+  clearTimeout(s.wait);
+  s.wait=setTimeout(()=>{if(session===s)callback()},ms);
+}
+function download(file,blob){
+  const a=document.createElement("a");const url=URL.createObjectURL(blob);
+  a.href=url;a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+function review(s){
+  const video=new Blob(s.parts,{type:s.mime});
+  if(!video.size){say("notice","Запись пуста. Проверьте доступ к камере и микрофону.");return}
+  if(last)URL.revokeObjectURL(last.url);
+  const name="Take-duet-"+s.started.replace(/[:.]/g,"-");
+  last={video,name,url:URL.createObjectURL(video),info:{format:"take.duet.v1",scene:s.scene,
+    started:s.started,durationMs:s.durationMs,complete:s.complete,actorSide:"right",gapMs:s.gap,
+    timing:s.timing,mime:s.mime,width:s.width,height:s.height}};
+  $("review").src=last.url;$("review").hidden=false;$("result").hidden=!!session;
+  say("summary",(s.complete?"Дубль":"Неполный дубль")+" · "+Math.round(s.durationMs/100)/10+" с");
+  say("details",s.scene.title+" · "+s.timing.length+" из "+s.scene.scenes.length+" реплик. В видео слышен микрофон. "+(s.scene.voiced?"Голос Мурмалины хранится в комплекте.":"Системный голос не записан."));
+  if(!session)$("result").scrollIntoView({block:"nearest"});
+}
+$("raw").onclick=()=>download(last.name+(last.video.type.includes("mp4")?".mp4":".webm"),last.video);
+$("save").onclick=()=>{
+  const take=last, reader=new FileReader();$("save").disabled=true;
+  reader.onload=()=>download(take.name+".json",new Blob([JSON.stringify(take.info).slice(0,-1),',"video":"',reader.result,'"}'],{type:"application/json"}));
+  reader.onerror=()=>say("notice","Ошибка чтения. Скачайте исходник.");
+  reader.onloadend=()=>{$("save").disabled=false};
+  reader.readAsDataURL(take.video.slice(0,take.video.size,take.video.type.split(";")[0]));
+};
+function record(s){
+  const mimeType=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/webm;codecs=vp8,opus","video/mp4","video/webm"].find(m=>MediaRecorder.isTypeSupported(m));
+  const rec=new MediaRecorder(s.stream,{...(mimeType?{mimeType}:{}),videoBitsPerSecond:4500000});
+  s.parts=[];s.bytes=0;
+  rec.ondataavailable=e=>{
+    if(!e.data.size)return;
+    s.mime=e.data.type||rec.mimeType;s.parts.push(e.data);s.bytes+=e.data.size;
+    if(s.bytes>42000000)finish(s,"Достигнут предел размера дубля.");
+  };
+  rec.onerror=()=>finish(s,"Запись прервалась.");
+  rec.onstop=()=>{if(s===session)finish(s,"Запись остановлена устройством.");review(s)};
+  s.width=$("feed").videoWidth;s.height=$("feed").videoHeight;
+  rec.start(500);s.rec=rec;
+  $("frame").classList.add("recording");
+}
+// Confirm a sustained onset, then wait for a real pause. Silence alone never advances the script.
+function detect(state,now,level,threshold,gap){
+  if(level>threshold){
+    if(state.last==null||now-state.last>100)state.first=now;
+    state.last=now;
+    if(state.onset==null&&now-state.first>=140)state.onset=state.first;
+  }
+  return gap>0&&state.onset!=null&&now-state.last>=gap;
+}
+function advance(s,manual){
+  if(session!==s||!s.listening)return;
+  s.listening=false;$("next").hidden=true;
+  const t=s.timing[s.index];
+  t.startMs=s.voice.onset??t.readyMs;t.endMs=s.voice.onset==null?elapsed(s):s.voice.last;
+  t.trigger=manual?"button":"pause";t.advanceMs=elapsed(s);
+  play(s,s.index+1);
+}
+function monitor(s){
+  const samples=new Float32Array(s.analyser.fftSize);
+  s.tick=setInterval(()=>{
+    s.analyser.getFloatTimeDomainData(samples);
+    const rms=Math.sqrt(samples.reduce((sum,n)=>sum+n*n,0)/samples.length);
+    $("meter").value=Math.min(1,rms*8);
+    if(!s.running){s.floor=s.floor*.94+Math.min(.03,rms)*.06;return}
+    const now=elapsed(s);
+    say("clock",(now/1000).toFixed(1)+" с");
+    if(now>60000)return finish(s,"Дубль ограничен одной минутой.");
+    if(s.listening&&now>=s.timing[s.index].readyMs+120){
+      if(detect(s.voice,now,rms,Math.max(.012,s.floor*3),s.gap))advance(s,false);
+      else if(s.voice.onset!=null)say("role",s.gap?"Слышу вас":"Закончив, нажмите кнопку");
+    }
+  },30);
+}
+function play(s,i){
+  if(session!==s)return;
+  s.index=i;showLine(i);
+  const t={speaker:"partner",startMs:elapsed(s)};
+  s.timing.push(t);
+  const error=()=>finish(s,"Не удалось воспроизвести реплику. Проверьте русский синтез речи или откройте комплект с озвучкой.");
+  const end=()=>{
+    if(s!==session)return;
+    clearTimeout(s.guard);
+    t.endMs=elapsed(s);
+    if(s.mode==="listen")return finish(s,"Звук проверен.",false);
+    if(i===s.scene.scenes.length-1){
+      say("hint","Сохраните взгляд ещё секунду.");later(s,1200,()=>finish(s,"",true));return;
+    }
+    showLine(++s.index);
+    s.timing.push({speaker:"actor",readyMs:t.endMs});
+    s.voice={};s.listening=true;
+    $("next").hidden=false;
+  };
+  s.guard=setTimeout(error,30000);
+  try{
+    if(s.scene.voiced){
+      const source=s.ctx.createBufferSource();source.buffer=s.buffers[i];
+      source.connect(s.ctx.destination);source.onended=end;source.start();
+    }else{
+      const u=s.utterance=new SpeechSynthesisUtterance(s.scene.scenes[i].text);
+      u.lang="ru-RU";u.rate=.98;
+      u.voice=s.localVoice;
+      u.onstart=()=>{t.startMs=elapsed(s)};u.onend=end;u.onerror=error;
+      window.speechSynthesis.speak(u);
+    }
+  }catch{error()}
+}
+function begin(s){
+  if(s!==session)return;
+  try{
+    if(s.mode==="camera")record(s);
+    s.epoch=performance.now();s.started=new Date().toISOString();s.running=true;
+    later(s,s.rec?650:0,()=>play(s,0));
+  }catch{finish(s,"Запись не поддерживается. Откройте страницу в браузере телефона.")}
+}
+async function prepare(mode){
+  if(session)return;
+  if(!scene){say("notice","Сначала откройте сцену или введите свой диалог.");$("edit").open=true;return}
+  $("review").pause();say("notice","");
+  const camera=mode==="camera";
+  const s=session={mode,scene,timing:[],floor:.003,gap:Number($("gap").value),epoch:performance.now()};
+  lock(true);window.scrollTo(0,0);say("stop",camera?"Закрыть":"Стоп");say("cue","Подготовка…");say("hint","");
+  try{
+    if(camera&&!window.MediaRecorder)throw Error("Этот браузер не поддерживает запись видео.");
+    if(mode!=="listen"&&!navigator.mediaDevices?.getUserMedia)throw Error("Откройте TAKE по HTTPS в браузере телефона.");
+    if(!scene.voiced){
+      const voices=window.speechSynthesis?.getVoices();
+      s.localVoice=voices?.find(v=>v.localService&&/^ru\b/i.test(v.lang));
+      if(!s.localVoice)throw Error("Нет локального русского голоса. Проверьте синтез речи на устройстве или откройте комплект с озвучкой.");
+    }
+    if(scene.voiced||mode!=="listen"){
+      s.ctx=new AudioContext();await s.ctx.resume();
+      if(session!==s)return;
+    }
+    if(scene.voiced){
+      s.buffers=await Promise.all(scene.scenes.map(async l=>{
+        if(!l.duetAudio)return;
+        const bytes=Uint8Array.from(atob(l.duetAudio.split(",")[1]),c=>c.charCodeAt(0));
+        const buffer=await s.ctx.decodeAudioData(bytes.buffer);
+        if(buffer.duration>25)throw Error("Реплика длиннее 25 секунд.");
+        return buffer;
+      }));
+      if(session!==s)return;
+    }
+    if(mode==="listen")return play(s,0);
+    const stream=await navigator.mediaDevices.getUserMedia({
+      audio:{echoCancellation:true,noiseSuppression:true},
+      video:camera?{facingMode:{ideal:$("lens").value},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}}:false
+    });
+    if(session!==s){stream.getTracks().forEach(t=>t.stop());return}
+    s.stream=stream;
+    for(const track of stream.getTracks())track.onended=()=>finish(s,"Устройство отключено.");
+    s.analyser=s.ctx.createAnalyser();s.analyser.fftSize=2048;
+    s.ctx.createMediaStreamSource(stream).connect(s.analyser);monitor(s);
+    if(!camera)return begin(s);
+    $("feed").srcObject=stream;$("feed").hidden=false;await $("feed").play();
+    if(session!==s)return;
+    $("feed").onresize=()=>{
+      if(s!==session||!$("feed").videoHeight)return;
+      const ratio=$("feed").videoWidth/$("feed").videoHeight;
+      $("frame").style.aspectRatio=String(ratio);
+      $("frame").classList.toggle("wide",ratio>1);
+      if(!s.running)say("clock",ratio>1?"Горизонтально":"Вертикально");
+    };
+    $("feed").onresize();
+    say("role","Проверка кадра");say("cue","Вы справа. Мурмалина слева.");
+    say("hint",$("feed").videoWidth>$("feed").videoHeight?"Кадр горизонтальный. Для вертикального дубля поверните телефон.":"Проверьте положение глаз и звук.");
+    $("start").hidden=false;
+  }catch(e){finish(s,e.name==="NotAllowedError"?"Разрешите доступ к микрофону"+(camera?" и камере.":"."):e.message)}
+}
+$("start").onclick=()=>{
+  const s=session;if(!s||s.mode!=="camera"||s.running)return;
+  $("start").hidden=true;say("stop","Стоп");say("role","Начинаем");say("hint","Смотрите на партнёршу.");
+  function countdown(n){if(n===0)return begin(s);say("cue",String(n));later(s,1000,()=>countdown(n-1))}
+  countdown(3);
+};
+for(const mode of ["listen","practice","camera"])$(mode).onclick=()=>prepare(mode);
+$("next").onclick=()=>{if(session)advance(session,true)};
+$("stop").onclick=()=>{if(session)finish(session,"Остановлено.")};
+function interrupt(){if(session)finish(session,"Не сворачивайте TAKE во время дубля.")}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)interrupt()});
+window.addEventListener("pagehide",interrupt);
+window.speechSynthesis?.getVoices();
+// An optional private invitation lives only in the URL fragment. Never fetch a remote project.
+if(window.location?.hash.startsWith("#dialog=")){
+  const encoded=window.location.hash.slice(8);
+  history.replaceState(null,"",window.location.pathname);
+  try{
+    if(encoded.length>12000)throw Error();
+    const bytes=Uint8Array.from(atob(encoded.replaceAll("-","+").replaceAll("_","/")),c=>c.charCodeAt(0));
+    const [title,...rows]=JSON.parse(new TextDecoder().decode(bytes));
+    loadScene({title,scenes:rows.map(([text,visual])=>({text,visual}))});
+  }catch{say("notice","Ссылка повреждена. Откройте JSON сцены.")}
+}
+</script>
+</html>
